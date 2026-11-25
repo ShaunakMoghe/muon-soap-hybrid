@@ -32,6 +32,15 @@ Headline findings (runs 1–96; caveats in `runs/analysis.md`):
   check against Muon (see Status).
   Raising only the 768-wide side of the MLP matrices to rank 512
   recovers 37% of the rank-512 gain at +3.6% step time (2 seeds).
+- Every arm's lead over Muon is built early. Measured in steps along
+  the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
+  at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
+  control show the same shape. Building the Muon, rank-r and SinkSOAP
+  updates from one saved state, the rank-r update covers 4% / 27% / 50%
+  of the Muon-to-SinkSOAP difference at rank 32 / 256 / 512, in line
+  with the loss gains: the difference is spread over the spectrum, not
+  held in the leading directions. Both are descriptive (existing runs,
+  one checkpoint); runs 97–115 test them.
 - Subspace upkeep can be made cheaper with little or no visible harm
   (QR refresh every 2/4/8 steps: 0 to +0.0023 final loss; Sinkhorn 5
   or 3 iterations: within noise; 1 iteration: +0.0024). The saving is
@@ -60,7 +69,9 @@ Headline findings (runs 1–96; caveats in `runs/analysis.md`):
   job outputs; smoke checks under `sbatch/smoke/`), per-run dirs.
   `parse_results.py` reads the 8-GPU logs into one table;
   `attribution_stats.py` and `rank_normuon_stats.py` print the
-  seed-paired statistics.
+  seed-paired statistics; `lead_over_training_scratch.py` and
+  `update_geometry_scratch.py` are the two descriptive analyses behind
+  runs 97–115.
 - `profile/` — optimizer microbenchmarks (time / memory / noise floor).
 
 ## Upstreams (all public)
@@ -88,11 +99,17 @@ the 1-GPU rank sweep, amortized SinkSOAP (cold start fails, warm start
 recovers), SOAP recipes, Newton-Muon port (no-cross footnote), 150-step
 Muon warmup and square-matrix NorMuon (no effect), hyperparameter swap,
 QR-cadence and Sinkhorn-iteration sweeps.
-Queued: nothing.
+Queued (2026-11-25, runs 97–115): the rank-0 control without the
+fixed-norm rescale (3 seeds); SinkSOAP switched off at step 250 / 500 /
+1250 and switched on at step 1250 (2 seeds each); Muon, the no-rescale
+control and SinkSOAP at 6500 steps (2 seeds each); two 1-GPU
+diagnostics. Decision rules were fixed before submission.
 Open: the rank-0 code path starts slower than Muon and, with NorMuon
 off, finishes 0.004 behind it at the same lr/wd. The fixed-norm rescale
-is the only code difference and the gap opens in the first 12 steps; a
-control without the rescale is the next check. Per-cell lr tuning for the
+is the only code difference and the gap opens in the first 12 steps; the
+control without the rescale is queued. Whether the early-built lead is
+a head start that survives switching the curvature off, and whether it
+grows with training length, are queued too. Per-cell lr tuning for the
 NorMuon-off cells; unequal ranks on the two sides of the MLP matrices;
 the rank-0 control at 6 Newton-Schulz iterations; a larger model (on
 hold until the 124M picture is settled).

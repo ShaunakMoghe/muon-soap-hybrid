@@ -36,6 +36,10 @@ Columns: run_id,date,variant,script,git_hash,steps,val@328_step,val_final,wallcl
 | rank against the control | 70–78 | COSMOS-r512, SinkSOAP and COSMOS-r256 at 8 GPUs, seeds 0–2: does a higher rank beat the rank-0 control, and at what step cost? (all three beat it: −0.0021 / −0.0052 / −0.0078 final for r256 / r512 / SinkSOAP, at +5.5% / +10.9% / +64% step time) |
 | NorMuon off | 79–90 | rank 0 / 32 / 512 / SinkSOAP with the NorMuon step switched off, seeds 0–2: what the subspace and NorMuon each contribute, and whether the gains add (NorMuon's gain is 0.0051 at r32, 0.0038 at r512 and 0.0011 at full rank, so it overlaps with SinkSOAP; below full rank the overlap is not established, because the rank-0-off sanity gate failed: 0.004 worse than Muon at the same lr/wd, a gap that opens in the first 12 steps) |
 | rank placement | 91–96 | rank 32 with rank 512 on one group of sides — attention matrices, MLP 768-wide side, MLP 3072-wide side — seeds 0–1: where the rank is needed (no group carries it alone; the 768-wide side recovers 37% of the r512 gain at +3.6% step time) |
+| baseline repair | 105–107 | rank-0 control with the fixed-norm rescale replaced by Muon's own scaling, seeds 0–2: does the control's final loss carry its slow start, and does the slow start go away? (queued 2026-11-25) |
+| curvature window | 97–104 | SinkSOAP until step 250 / 500 / 1250, then the no-rescale control; and the no-rescale control until step 1250, then SinkSOAP; seeds 0–1: is the SinkSOAP gain a head start that survives switching the curvature off, or does it belong to the optimizer running at the end? (queued 2026-11-25) |
+| twice the steps | 108–113 | Muon, the no-rescale control and SinkSOAP at 6500 steps, seeds 0–1: does SinkSOAP's lead in steps stay fixed or grow with training length? (queued 2026-11-25) |
+| diagnostics, 1 GPU | 114, 115 | the factor the rescale applies over the first 150 steps (rescale off and on); SinkSOAP optimizer-state dumps at steps 12–1000 for the update-geometry analysis (queued 2026-11-25) |
 
 ## Incidents
 

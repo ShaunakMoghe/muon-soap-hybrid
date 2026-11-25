@@ -4,7 +4,7 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-25 (runs 1–96).
+and provenance: `method_notes.md`. Last updated 2026-11-25 (runs 1–96; runs 97–115 queued).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -383,6 +383,73 @@ and eigh costs grow with width. Rank 512 would overtake the control
 once the rest of the step takes about 2 s (here 0.3–0.4 s), and
 SinkSOAP at about 9 s.
 
+### 2.5 When the lead is built, and how the updates differ (descriptive)
+
+Nothing in this section is an intervention; runs 97–115 are the tests.
+
+Lead in steps of an arm over a reference at step t: the step at which
+the reference's val curve reaches the arm's loss at t, minus t
+(`runs/lead_over_training_scratch.py`; linear interpolation between
+validation checkpoints, mean over paired seeds, 8 GPUs).
+
+| lead in steps, at step | 250 | 500 | 1000 | 1250 | 2000 | 3000 |
+|---|---|---|---|---|---|---|
+| SinkSOAP over Muon, same lr/wd (2 seeds) | 40 | 61 | 88 | 101 | 98 | 98 |
+| rank 512 over Muon, same lr/wd (2 seeds) | 29 | 50 | 62 | 78 | 77 | 73 |
+| control over Muon, same lr/wd (2 seeds) | −9 | −4 | 10 | 21 | 24 | 25 |
+| SinkSOAP over Muon, own lr/wd (3 seeds) | 27 | 55 | 108 | 128 | 144 | 96 |
+| SinkSOAP over control (3 seeds) | 59 | 64 | 73 | 74 | 70 | 61 |
+| rank 512 over control (3 seeds) | 48 | 51 | 52 | 49 | 49 | 40 |
+
+No arm gains on Muon after about step 1250, where the lr is at 0.88 of
+its peak (the cooldown starts at step 975). Against Muon at the same
+lr/wd the SinkSOAP lead is 63% built by step 500 and complete by step
+1250. Against Muon at its own lr/wd it peaks at 151 near step 1500 and
+falls back to 96. Leads over the control are inflated early by the
+control's slow start (Sec. 2.4).
+
+On 1 GPU (seed 0, single runs, lead over Muon run 5): SinkSOAP with an
+eigenbasis refreshed every 10 steps from step 0 (runs 8, 12) is 132–133
+steps behind at step 750 and 65–76 behind at step 3000; the same
+algorithm with a fresh basis for the first 200 steps only (run 13) is
+79 ahead at step 3000. So an early difference can last. It need not:
+with NorMuon on, the control's early deficit against rank 32 is gone by
+step 2500. Whether SinkSOAP's lead is kept once the curvature is
+switched off is therefore open (runs 97–104).
+
+Update geometry (`runs/update_geometry_scratch.py`, log
+`runs/update_geometry_run.log`): from the momentum buffer and Gram EMAs
+of each of the 72 block matrices in the run 13 checkpoint at step 2750,
+in fp64, build the Muon update (exact polar factor), the SinkSOAP
+update, and the four-block rank-r update with the top-r Gram
+eigenvectors as its subspace. "Share of the way" is
+1 − ‖rank-r − SinkSOAP‖ / ‖Muon − SinkSOAP‖.
+
+| | MLP fc (3072×768) | MLP proj (768×3072) | attention (768×768) |
+|---|---|---|---|
+| cosine, SinkSOAP vs Muon | 0.93 | 0.88 | 0.81 |
+| rank 32, share of the way from Muon to SinkSOAP | 3% | 4% | 4% |
+| rank 256 | 24% | 24% | 33% |
+| rank 512 | 44% | 41% | 65% |
+| rank 768 | 57% | 53% | 100% |
+| SinkSOAP's step along the momentum's singular directions 1–256 / 257–512 / 513–768 (Muon = 1) | 1.07 / 0.96 / 0.77 | 1.00 / 0.92 / 0.73 | 1.25 / 0.85 / 0.31 |
+
+Weighted by parameter count the share is 4% / 27% / 50% at rank 32 /
+256 / 512, against 0% / 27% / 67% of the full-rank loss gain (Sec.
+2.4). The difference between the Muon and SinkSOAP updates is spread
+over the whole spectrum, not held in the leading Gram eigendirections,
+and the loss gain follows how much of it a rank covers. Rank 32 does
+move the update (15–39% of its norm away from Muon), but not towards
+SinkSOAP. In the momentum's own singular basis SinkSOAP steps further
+than Muon on the larger singular directions and less on the smallest
+third. The momentum is not diagonal in the Gram eigenbasis even in the
+top block (4% of the top-32 block's energy on its diagonal).
+
+Limits: one late checkpoint from a SinkSOAP-trained model, taken after
+the leads have stopped growing; an exact rather than tracked subspace;
+the momentum buffer standing in for the Nesterov momentum. Run 115
+saves the same state at steps 12–1000.
+
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
 | method | s/step | note |
@@ -533,6 +600,18 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   and is +0.13 at step 125; at step 2750 the rescale is a no-op.
   [hypothesized] The rescale removes the warmup that Muon's short
   early updates give.
+- [measured, descriptive] No arm gains on Muon after about step 1250:
+  SinkSOAP's lead over Muon at the same lr/wd is 61 steps at step 500,
+  101 at step 1250 and 98 at step 3000 (2 seeds); rank 512 and the
+  control have the same shape (Sec. 2.5). [untested] Whether the lead
+  survives switching the curvature off (runs 97–104) and whether it
+  grows with training length (runs 108–113).
+- [measured, one checkpoint] The rank-r update covers 4% / 27% / 50%
+  of the Muon-to-SinkSOAP difference at rank 32 / 256 / 512
+  (parameter-weighted, step 2750, exact subspace), against 0% / 27% /
+  67% of the full-rank loss gain. SinkSOAP and Muon updates from the
+  same momentum have cosine 0.93 / 0.88 / 0.81 (MLP fc / MLP proj /
+  attention).
 - [measured, n=2] Rank 512 on the 768-wide side of the MLP matrices
   alone recovers 37% of the uniform-rank-512 gain at +3.6% step time;
   attention 13%, 3072-wide side 21%.
@@ -608,6 +687,11 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
   does one appear at rank 512?
+- Head start or sustained gain: every arm's lead over Muon stops
+  growing near step 1250. Is it kept when the curvature is switched off
+  (runs 97–102), is it regained when curvature is switched on late
+  (runs 103–104), and does it stay near 100 steps or double at 6500
+  steps (runs 108–113)?
 - Unequal ranks: the 768-wide side of the MLP matrices gives the most
   gain per unit of cost. How far does a high short-side rank with a low
   long-side rank get towards uniform rank 512?

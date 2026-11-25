@@ -323,10 +323,36 @@ In the full runs, val loss minus Muon at the same lr/wd, mean of seeds
 Late in training the rescale does nothing: at step 2750 the NS12
 output is already at 1.000 of nominal norm on the MLP matrices and
 0.994–0.996 on attention (`nsnorm_run.log`). So the cost comes from
-the first steps. Hypothesis, untested: early momentum is close to low
-rank, NS12 lifts only part of it, and the rescale then puts the whole
-step on those few directions, where Muon's shorter update acts as a
-warmup. The early deficit shrinks as rank grows.
+the first steps.
+
+Run 114 confirms the cause (1 GPU, seed 0: the rank-0 path over the
+first 150 steps of the full schedule, with the rescale as the only
+switch):
+
+| val loss at step | 12 | 25 | 50 | 125 |
+|---|---|---|---|---|
+| rescale off (Muon + NorMuon step) | 6.389 | 5.948 | 5.372 | 4.607 |
+| rescale on (the control) | 6.543 | 6.071 | 5.547 | 4.744 |
+| difference | +0.153 | +0.123 | +0.175 | +0.137 |
+
+The run also logs the factor the rescale multiplies each update by:
+nominal norm over the norm of the NS12 output. In the first steps NS12
+does not lift the attention momentum fully, and the rescale turns that
+shortfall into a longer step.
+
+| factor, mean over matrices, at step | 2 | 3–6 | 12 | 30 | 70 | 150 |
+|---|---|---|---|---|---|---|
+| attention (768×768), rescale applied | 1.8 (proj only) | 1.85–2.05 | 1.63 | 1.37 | 1.11 | 1.03 |
+| attention, rescale not applied | 1.8 (proj only) | 1.78–1.94 | 1.50 | 1.16 | 1.05 | 1.02 |
+| MLP proj (768×3072), rescale applied | 1.55 | 1.22–1.25 | 1.17 | 1.03 | 1.00 | 1.00 |
+| MLP fc (3072×768), rescale applied | no update | 1.03–1.17 | 1.09 | 1.01 | 1.00 | 1.00 |
+
+Single attention matrices reach 2.7. At step 1 every block update is
+zero (the output head starts at zero, so no gradient reaches the
+blocks), and at step 2 only the proj matrices move. Muon's shorter
+early update on the attention matrices acts as a warmup, and the
+rescale removes it. In the 8-GPU runs the early deficit shrinks as
+rank grows.
 
 What this changes:
 - The NorMuon-off cells are the COSMOS code path with one switch off,
@@ -339,7 +365,8 @@ What this changes:
 - Whether the control's final loss still carries any of it is
   untested. It ties rank 32, which has no early deficit, at five
   seeds. If it does, the rank gains above are overstated by that
-  amount. A control without the rescale settles it.
+  amount. The control without the rescale settles it (runs 105–107,
+  queued).
 - All cells share one lr, so the sizes here may move under per-cell
   tuning.
 
@@ -598,8 +625,13 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   COSMOS's rescale to the nominal Muon norm. The gap opens in the
   first 12 steps (6.496 against 6.33–6.35 for every rank from 32 up)
   and is +0.13 at step 125; at step 2750 the rescale is a no-op.
-  [hypothesized] The rescale removes the warmup that Muon's short
-  early updates give.
+- [measured, 1 GPU, 1 seed] The rescale is the cause of the slow
+  start: with it as the only switch the rank-0 path is 0.14–0.17 worse
+  in val loss from step 12 to step 125 (run 114). It multiplies the
+  attention updates by 1.6–2.05 on average over steps 3–12, where NS12
+  has not lifted the momentum fully, and is within 3% of 1 by step
+  150. [untested] Its effect on the final loss with NorMuon on (runs
+  105–107), and on the higher-rank arms, which share it.
 - [measured, descriptive] No arm gains on Muon after about step 1250:
   SinkSOAP's lead over Muon at the same lr/wd is 61 steps at step 500,
   101 at step 1250 and 98 at step 3000 (2 seeds); rank 512 and the
@@ -680,10 +712,10 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
 
 ## 9. Open questions
 
-- The failed gate: is the fixed-norm rescale what slows the rank-0
-  path in the first steps? Rank 0 without the rescale, with NorMuon on
-  and off, against the control and runs 39/40, would say, and would
-  show whether the control's final loss carries any of the deficit.
+- The failed gate: the rescale is what slows the rank-0 path in the
+  first steps (run 114). Does the control's final loss carry any of
+  it (runs 105–107)? The higher-rank arms share the rescale; whether
+  they lose anything to it is untested.
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
   does one appear at rank 512?

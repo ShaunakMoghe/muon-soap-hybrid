@@ -10,7 +10,8 @@ buffer + EMA Gram matrices), build three updates from the SAME momentum:
             as the subspace (an idealized tracker), NS replaced by polar
 All in fp64, before the NorMuon step, scaled to the Muon Frobenius norm.
 Momentum buffer stands in for the Nesterov momentum, as in
-deflation_spectra_scratch.py.
+deflation_spectra_scratch.py, unless the state also holds the step's
+gradient (run 115 dumps): then the exact Nesterov momentum is rebuilt.
 """
 import sys, time, torch
 
@@ -103,7 +104,12 @@ def main():
     for i in sorted(st):
         s = st[i]
         M = s["momentum"].double()
+        if "grad" in s:                      # exact Nesterov momentum of that step (mu = 0.95)
+            M = 0.05 * s["grad"].double() + 0.95 * M
         m, n = M.shape
+        if M.norm() == 0:                    # no gradient has reached this matrix yet
+            agg.setdefault("zero-momentum matrices (skipped)", []).append({"count": 1.0})
+            continue
         typ = "mlp.fc 3072x768" if m > n else "mlp.proj 768x3072" if m < n else "attn 768x768"
         _, QL = eigbasis(s["left_gram"])
         _, QR = eigbasis(s["right_gram"])

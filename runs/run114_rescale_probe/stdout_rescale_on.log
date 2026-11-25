@@ -1,0 +1,199 @@
+logs/5c6630f3-9e83-48a1-9d27-7d8d53f812ec.txt
+step:0/3250 val_loss:10.82583 train_time:0.000s step_avg:nanms
+rescale_probe step:1 applied:True 3072x768:mean=2.771e+11,max=2.771e+11,min=2.771e+11 768x3072:mean=2.771e+11,max=2.771e+11,min=2.771e+11 768x768:mean=2.771e+11,max=2.771e+11,min=2.771e+11
+step:1/3250 train_time:42.622s step_avg:42621.91ms
+rescale_probe step:2 applied:True 3072x768:mean=2.771e+11,max=2.771e+11,min=2.771e+11 768x3072:mean=1.547,max=1.549,min=1.545 768x768:mean=2.078e+11,max=2.771e+11,min=1.808
+step:2/3250 train_time:44.436s step_avg:22218.09ms
+rescale_probe step:3 applied:True 3072x768:mean=1.028,max=1.099,min=0.9996 768x3072:mean=1.247,max=1.332,min=1.173 768x768:mean=1.849,max=2.736,min=1.132
+step:3/3250 train_time:46.338s step_avg:15446.14ms
+rescale_probe step:4 applied:True 3072x768:mean=1.087,max=1.233,min=1.001 768x3072:mean=1.217,max=1.276,min=1.155 768x768:mean=1.976,max=2.716,min=1.249
+step:4/3250 train_time:48.249s step_avg:12062.31ms
+rescale_probe step:5 applied:True 3072x768:mean=1.109,max=1.224,min=1.011 768x3072:mean=1.254,max=1.313,min=1.203 768x768:mean=2.048,max=2.469,min=1.424
+step:5/3250 train_time:50.161s step_avg:10032.11ms
+rescale_probe step:6 applied:True 3072x768:mean=1.17,max=1.398,min=1.007 768x3072:mean=1.223,max=1.324,min=1.132 768x768:mean=1.927,max=2.473,min=1.343
+step:6/3250 train_time:52.079s step_avg:8679.87ms
+rescale_probe step:7 applied:True 3072x768:mean=1.109,max=1.281,min=1.005 768x3072:mean=1.159,max=1.215,min=1.127 768x768:mean=1.811,max=2.352,min=1.265
+step:7/3250 train_time:53.993s step_avg:7713.24ms
+rescale_probe step:8 applied:True 3072x768:mean=1.274,max=1.581,min=1.041 768x3072:mean=1.424,max=1.693,min=1.251 768x768:mean=1.991,max=2.627,min=1.38
+step:8/3250 train_time:55.912s step_avg:6988.96ms
+rescale_probe step:9 applied:True 3072x768:mean=1.125,max=1.317,min=1.007 768x3072:mean=1.156,max=1.279,min=1.089 768x768:mean=1.729,max=2.237,min=1.241
+step:9/3250 train_time:57.829s step_avg:6425.41ms
+rescale_probe step:10 applied:True 3072x768:mean=1.114,max=1.296,min=1.004 768x3072:mean=1.175,max=1.315,min=1.083 768x768:mean=1.707,max=2.218,min=1.24
+step:10/3250 train_time:59.751s step_avg:5975.11ms
+rescale_probe step:11 applied:True 3072x768:mean=1.104,max=1.274,min=1.003 768x3072:mean=1.142,max=1.26,min=1.077 768x768:mean=1.68,max=2.157,min=1.226
+step:11/3250 train_time:61.676s step_avg:5606.88ms
+rescale_probe step:12 applied:True 3072x768:mean=1.093,max=1.239,min=1.002 768x3072:mean=1.168,max=1.315,min=1.059 768x768:mean=1.634,max=2.098,min=1.216
+step:12/3250 train_time:63.602s step_avg:5300.18ms
+step:12/3250 val_loss:6.54278 train_time:63.602s step_avg:5300.19ms
+rescale_probe step:13 applied:True 3072x768:mean=1.081,max=1.218,min=1 768x3072:mean=1.113,max=1.217,min=1.052 768x768:mean=1.607,max=2.056,min=1.199
+step:13/3250 train_time:65.547s step_avg:5042.08ms
+rescale_probe step:14 applied:True 3072x768:mean=1.068,max=1.191,min=1 768x3072:mean=1.121,max=1.241,min=1.038 768x768:mean=1.595,max=2.045,min=1.196
+step:14/3250 train_time:67.487s step_avg:4820.47ms
+rescale_probe step:15 applied:True 3072x768:mean=1.059,max=1.173,min=1.001 768x3072:mean=1.103,max=1.208,min=1.031 768x768:mean=1.571,max=2.018,min=1.178
+step:15/3250 train_time:69.427s step_avg:4628.49ms
+rescale_probe step:16 applied:True 3072x768:mean=1.052,max=1.155,min=1 768x3072:mean=1.103,max=1.213,min=1.027 768x768:mean=1.552,max=1.994,min=1.17
+step:16/3250 train_time:71.367s step_avg:4460.45ms
+rescale_probe step:17 applied:True 3072x768:mean=1.046,max=1.139,min=1 768x3072:mean=1.09,max=1.19,min=1.022 768x768:mean=1.531,max=1.969,min=1.154
+step:17/3250 train_time:73.309s step_avg:4312.27ms
+rescale_probe step:18 applied:True 3072x768:mean=1.04,max=1.126,min=0.9988 768x3072:mean=1.08,max=1.174,min=1.014 768x768:mean=1.514,max=1.948,min=1.143
+step:18/3250 train_time:75.252s step_avg:4180.67ms
+rescale_probe step:19 applied:True 3072x768:mean=1.035,max=1.113,min=0.9995 768x3072:mean=1.079,max=1.175,min=1.01 768x768:mean=1.5,max=1.934,min=1.131
+step:19/3250 train_time:77.192s step_avg:4062.74ms
+rescale_probe step:20 applied:True 3072x768:mean=1.032,max=1.105,min=0.9992 768x3072:mean=1.069,max=1.155,min=1.009 768x768:mean=1.488,max=1.928,min=1.132
+step:20/3250 train_time:79.136s step_avg:3956.81ms
+rescale_probe step:21 applied:True 3072x768:mean=1.027,max=1.092,min=0.9995 768x3072:mean=1.071,max=1.162,min=1.006 768x768:mean=1.475,max=1.913,min=1.117
+step:21/3250 train_time:81.079s step_avg:3860.90ms
+rescale_probe step:22 applied:True 3072x768:mean=1.023,max=1.081,min=0.9994 768x3072:mean=1.056,max=1.133,min=1.004 768x768:mean=1.456,max=1.894,min=1.105
+step:22/3250 train_time:83.024s step_avg:3773.83ms
+rescale_probe step:23 applied:True 3072x768:mean=1.02,max=1.073,min=0.9995 768x3072:mean=1.064,max=1.149,min=1.004 768x768:mean=1.448,max=1.887,min=1.108
+step:23/3250 train_time:84.969s step_avg:3694.32ms
+rescale_probe step:24 applied:True 3072x768:mean=1.018,max=1.067,min=0.9992 768x3072:mean=1.046,max=1.114,min=1.003 768x768:mean=1.435,max=1.879,min=1.102
+step:24/3250 train_time:86.917s step_avg:3621.53ms
+rescale_probe step:25 applied:True 3072x768:mean=1.015,max=1.058,min=0.9991 768x3072:mean=1.057,max=1.136,min=1.002 768x768:mean=1.423,max=1.861,min=1.095
+step:25/3250 train_time:88.865s step_avg:3554.59ms
+step:25/3250 val_loss:6.07067 train_time:88.865s step_avg:1943.29ms
+rescale_probe step:26 applied:True 3072x768:mean=1.013,max=1.052,min=0.9994 768x3072:mean=1.043,max=1.108,min=1.001 768x768:mean=1.414,max=1.858,min=1.083
+step:26/3250 train_time:90.823s step_avg:3493.20ms
+rescale_probe step:27 applied:True 3072x768:mean=1.011,max=1.044,min=0.9994 768x3072:mean=1.045,max=1.114,min=1 768x768:mean=1.401,max=1.841,min=1.077
+step:27/3250 train_time:92.779s step_avg:3436.28ms
+rescale_probe step:28 applied:True 3072x768:mean=1.009,max=1.04,min=0.9992 768x3072:mean=1.036,max=1.095,min=1 768x768:mean=1.392,max=1.837,min=1.076
+step:28/3250 train_time:94.737s step_avg:3383.48ms
+rescale_probe step:29 applied:True 3072x768:mean=1.007,max=1.033,min=0.9991 768x3072:mean=1.039,max=1.102,min=0.9999 768x768:mean=1.381,max=1.821,min=1.071
+step:29/3250 train_time:96.692s step_avg:3334.22ms
+rescale_probe step:30 applied:True 3072x768:mean=1.006,max=1.029,min=0.9989 768x3072:mean=1.031,max=1.084,min=0.9996 768x768:mean=1.369,max=1.813,min=1.063
+step:30/3250 train_time:98.646s step_avg:3288.20ms
+step:31/3250 train_time:100.601s step_avg:3245.19ms
+step:32/3250 train_time:102.559s step_avg:3204.96ms
+step:33/3250 train_time:104.518s step_avg:3167.22ms
+step:34/3250 train_time:106.478s step_avg:3131.70ms
+step:35/3250 train_time:108.437s step_avg:3098.21ms
+step:36/3250 train_time:110.397s step_avg:3066.59ms
+step:37/3250 train_time:112.357s step_avg:3036.68ms
+step:38/3250 train_time:114.320s step_avg:3008.41ms
+step:39/3250 train_time:116.280s step_avg:2981.53ms
+rescale_probe step:40 applied:True 3072x768:mean=1,max=1.002,min=0.9992 768x3072:mean=1.014,max=1.044,min=0.9995 768x768:mean=1.281,max=1.687,min=1.055
+step:40/3250 train_time:118.245s step_avg:2956.12ms
+step:41/3250 train_time:120.202s step_avg:2931.76ms
+step:42/3250 train_time:122.163s step_avg:2908.65ms
+step:43/3250 train_time:124.125s step_avg:2886.63ms
+step:44/3250 train_time:126.085s step_avg:2865.57ms
+step:45/3250 train_time:128.046s step_avg:2845.46ms
+step:46/3250 train_time:130.005s step_avg:2826.20ms
+step:47/3250 train_time:131.966s step_avg:2807.79ms
+step:48/3250 train_time:133.925s step_avg:2790.11ms
+step:49/3250 train_time:135.886s step_avg:2773.18ms
+rescale_probe step:50 applied:True 3072x768:mean=0.9996,max=1,min=0.999 768x3072:mean=1.003,max=1.011,min=0.9991 768x768:mean=1.213,max=1.56,min=1.041
+step:50/3250 train_time:137.848s step_avg:2756.97ms
+step:50/3250 val_loss:5.54698 train_time:137.849s step_avg:1959.34ms
+step:51/3250 train_time:139.812s step_avg:2741.42ms
+step:52/3250 train_time:141.772s step_avg:2726.39ms
+step:53/3250 train_time:143.733s step_avg:2711.94ms
+step:54/3250 train_time:145.693s step_avg:2698.02ms
+step:55/3250 train_time:147.655s step_avg:2684.63ms
+step:56/3250 train_time:149.620s step_avg:2671.78ms
+step:57/3250 train_time:151.587s step_avg:2659.43ms
+step:58/3250 train_time:153.550s step_avg:2647.42ms
+step:59/3250 train_time:155.512s step_avg:2635.79ms
+rescale_probe step:60 applied:True 3072x768:mean=0.9996,max=1,min=0.999 768x3072:mean=0.9997,max=1.001,min=0.999 768x768:mean=1.161,max=1.433,min=1.033
+step:60/3250 train_time:157.477s step_avg:2624.61ms
+step:61/3250 train_time:159.444s step_avg:2613.83ms
+step:62/3250 train_time:161.410s step_avg:2603.39ms
+step:63/3250 train_time:163.373s step_avg:2593.22ms
+step:64/3250 train_time:165.336s step_avg:2583.37ms
+step:65/3250 train_time:167.306s step_avg:2573.93ms
+step:66/3250 train_time:169.270s step_avg:2564.70ms
+step:67/3250 train_time:171.233s step_avg:2555.71ms
+step:68/3250 train_time:173.196s step_avg:2546.99ms
+step:69/3250 train_time:175.165s step_avg:2538.62ms
+rescale_probe step:70 applied:True 3072x768:mean=1,max=1.001,min=0.9999 768x3072:mean=0.9994,max=0.9998,min=0.9991 768x768:mean=1.111,max=1.325,min=1.024
+step:70/3250 train_time:177.135s step_avg:2530.50ms
+step:71/3250 train_time:179.100s step_avg:2522.54ms
+step:72/3250 train_time:181.069s step_avg:2514.84ms
+step:73/3250 train_time:183.033s step_avg:2507.30ms
+step:74/3250 train_time:184.996s step_avg:2499.95ms
+step:75/3250 train_time:186.966s step_avg:2492.88ms
+step:76/3250 train_time:188.931s step_avg:2485.93ms
+step:77/3250 train_time:190.893s step_avg:2479.14ms
+step:78/3250 train_time:192.858s step_avg:2472.54ms
+step:79/3250 train_time:194.825s step_avg:2466.14ms
+rescale_probe step:80 applied:True 3072x768:mean=1,max=1,min=0.9997 768x3072:mean=1,max=1.001,min=0.9995 768x768:mean=1.085,max=1.238,min=1.019
+step:80/3250 train_time:196.793s step_avg:2459.91ms
+step:81/3250 train_time:198.757s step_avg:2453.79ms
+step:82/3250 train_time:200.726s step_avg:2447.88ms
+step:83/3250 train_time:202.692s step_avg:2442.07ms
+step:84/3250 train_time:204.654s step_avg:2436.36ms
+step:85/3250 train_time:206.621s step_avg:2430.83ms
+step:86/3250 train_time:208.586s step_avg:2425.42ms
+step:87/3250 train_time:210.552s step_avg:2420.13ms
+step:88/3250 train_time:212.514s step_avg:2414.94ms
+step:89/3250 train_time:214.482s step_avg:2409.91ms
+rescale_probe step:90 applied:True 3072x768:mean=1,max=1,min=0.9994 768x3072:mean=1,max=1.001,min=1 768x768:mean=1.061,max=1.162,min=1.016
+step:90/3250 train_time:216.453s step_avg:2405.04ms
+step:91/3250 train_time:218.413s step_avg:2400.14ms
+step:92/3250 train_time:220.381s step_avg:2395.45ms
+step:93/3250 train_time:222.350s step_avg:2390.86ms
+step:94/3250 train_time:224.313s step_avg:2386.31ms
+step:95/3250 train_time:226.279s step_avg:2381.89ms
+step:96/3250 train_time:228.248s step_avg:2377.59ms
+step:97/3250 train_time:230.213s step_avg:2373.33ms
+step:98/3250 train_time:232.177s step_avg:2369.15ms
+step:99/3250 train_time:234.147s step_avg:2365.12ms
+rescale_probe step:100 applied:True 3072x768:mean=1,max=1,min=1 768x3072:mean=1,max=1.001,min=0.9993 768x768:mean=1.065,max=1.15,min=1.015
+step:100/3250 train_time:236.116s step_avg:2361.16ms
+step:101/3250 train_time:238.083s step_avg:2357.26ms
+step:102/3250 train_time:240.051s step_avg:2353.44ms
+step:103/3250 train_time:242.014s step_avg:2349.65ms
+step:104/3250 train_time:243.982s step_avg:2345.98ms
+step:105/3250 train_time:245.950s step_avg:2342.38ms
+step:106/3250 train_time:247.912s step_avg:2338.80ms
+step:107/3250 train_time:249.875s step_avg:2335.28ms
+step:108/3250 train_time:251.844s step_avg:2331.89ms
+step:109/3250 train_time:253.811s step_avg:2328.54ms
+rescale_probe step:110 applied:True 3072x768:mean=1.001,max=1.001,min=0.9993 768x3072:mean=1,max=1.001,min=1 768x768:mean=1.046,max=1.102,min=1.011
+step:110/3250 train_time:255.778s step_avg:2325.25ms
+step:111/3250 train_time:257.745s step_avg:2322.03ms
+step:112/3250 train_time:259.709s step_avg:2318.83ms
+step:113/3250 train_time:261.674s step_avg:2315.70ms
+step:114/3250 train_time:263.640s step_avg:2312.63ms
+step:115/3250 train_time:265.609s step_avg:2309.64ms
+step:116/3250 train_time:267.574s step_avg:2306.67ms
+step:117/3250 train_time:269.539s step_avg:2303.75ms
+step:118/3250 train_time:271.508s step_avg:2300.92ms
+step:119/3250 train_time:273.473s step_avg:2298.09ms
+rescale_probe step:120 applied:True 3072x768:mean=1.001,max=1.001,min=0.9997 768x3072:mean=1,max=1.001,min=1 768x768:mean=1.047,max=1.133,min=1.012
+step:120/3250 train_time:275.442s step_avg:2295.35ms
+step:121/3250 train_time:277.410s step_avg:2292.64ms
+step:122/3250 train_time:279.374s step_avg:2289.95ms
+step:123/3250 train_time:281.338s step_avg:2287.30ms
+step:124/3250 train_time:283.308s step_avg:2284.74ms
+step:125/3250 train_time:285.273s step_avg:2282.19ms
+step:125/3250 val_loss:4.74422 train_time:285.273s step_avg:1965.66ms
+step:126/3250 train_time:287.242s step_avg:2279.70ms
+step:127/3250 train_time:289.212s step_avg:2277.26ms
+step:128/3250 train_time:291.178s step_avg:2274.83ms
+step:129/3250 train_time:293.141s step_avg:2272.41ms
+rescale_probe step:130 applied:True 3072x768:mean=1,max=1.001,min=0.9992 768x3072:mean=1,max=1.001,min=0.9999 768x768:mean=1.042,max=1.121,min=1.013
+step:130/3250 train_time:295.113s step_avg:2270.10ms
+step:131/3250 train_time:297.078s step_avg:2267.77ms
+step:132/3250 train_time:299.041s step_avg:2265.47ms
+step:133/3250 train_time:301.010s step_avg:2263.23ms
+step:134/3250 train_time:302.977s step_avg:2261.02ms
+step:135/3250 train_time:304.940s step_avg:2258.81ms
+step:136/3250 train_time:306.905s step_avg:2256.65ms
+step:137/3250 train_time:308.874s step_avg:2254.55ms
+step:138/3250 train_time:310.836s step_avg:2252.44ms
+step:139/3250 train_time:312.798s step_avg:2250.34ms
+rescale_probe step:140 applied:True 3072x768:mean=0.9995,max=0.9999,min=0.9991 768x3072:mean=0.9998,max=1.001,min=0.9991 768x768:mean=1.035,max=1.1,min=1.009
+step:140/3250 train_time:314.762s step_avg:2248.30ms
+step:141/3250 train_time:316.729s step_avg:2246.31ms
+step:142/3250 train_time:318.689s step_avg:2244.29ms
+step:143/3250 train_time:320.656s step_avg:2242.35ms
+step:144/3250 train_time:322.618s step_avg:2240.41ms
+step:145/3250 train_time:324.580s step_avg:2238.48ms
+step:146/3250 train_time:326.546s step_avg:2236.62ms
+step:147/3250 train_time:328.515s step_avg:2234.79ms
+step:148/3250 train_time:330.478s step_avg:2232.96ms
+step:149/3250 train_time:332.437s step_avg:2231.12ms
+rescale_probe step:150 applied:True 3072x768:mean=0.9994,max=0.9998,min=0.9989 768x3072:mean=0.9997,max=1.001,min=0.9994 768x768:mean=1.028,max=1.066,min=1.009
+step:150/3250 train_time:334.398s step_avg:2229.32ms
+max_memory_allocated: 31.075 GB

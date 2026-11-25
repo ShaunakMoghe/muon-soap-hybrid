@@ -39,7 +39,7 @@ Columns: run_id,date,variant,script,git_hash,steps,val@328_step,val_final,wallcl
 | baseline repair | 105–107 | rank-0 control with the fixed-norm rescale replaced by Muon's own scaling, seeds 0–2: does the control's final loss carry its slow start, and does the slow start go away? (queued 2026-11-25) |
 | curvature window | 97–104 | SinkSOAP until step 250 / 500 / 1250, then the no-rescale control; and the no-rescale control until step 1250, then SinkSOAP; seeds 0–1: is the SinkSOAP gain a head start that survives switching the curvature off, or does it belong to the optimizer running at the end? (queued 2026-11-25) |
 | twice the steps | 108–113 | Muon, the no-rescale control and SinkSOAP at 6500 steps, seeds 0–1: does SinkSOAP's lead in steps stay fixed or grow with training length? (queued 2026-11-25) |
-| diagnostics, 1 GPU | 114, 115 | the factor the rescale applies over the first 150 steps (rescale off and on); SinkSOAP optimizer-state dumps at steps 12–1000 for the update-geometry analysis (queued 2026-11-25) |
+| diagnostics, 1 GPU | 114, 115 | the factor the rescale applies over the first 150 steps (rescale off and on); SinkSOAP optimizer-state dumps at steps 12–1000 for the update-geometry analysis (114 done: the rescale alone costs 0.14–0.17 val loss over steps 12–125 and lengthens early attention updates by 1.6–2.05x; 115 running) |
 
 ## Incidents
 

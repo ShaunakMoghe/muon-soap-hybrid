@@ -103,11 +103,15 @@ Queued (2026-11-25, runs 97–115): the rank-0 control without the
 fixed-norm rescale (3 seeds); SinkSOAP switched off at step 250 / 500 /
 1250 and switched on at step 1250 (2 seeds each); Muon, the no-rescale
 control and SinkSOAP at 6500 steps (2 seeds each); two 1-GPU
-diagnostics. Decision rules were fixed before submission.
+diagnostics (run 114 done, run 115 running). Decision rules were fixed
+before submission; the three smoke jobs passed and the held runs are
+released.
 Open: the rank-0 code path starts slower than Muon and, with NorMuon
 off, finishes 0.004 behind it at the same lr/wd. The fixed-norm rescale
-is the only code difference and the gap opens in the first 12 steps; the
-control without the rescale is queued. Whether the early-built lead is
+is the cause: with it as the only switch the path is 0.14–0.17 worse in
+val loss over the first 125 steps (run 114, 1 GPU), because it lengthens
+the early attention updates by 1.6–2x. The control without the rescale
+is queued at full length. Whether the early-built lead is
 a head start that survives switching the curvature off, and whether it
 grows with training length, are queued too. Per-cell lr tuning for the
 NorMuon-off cells; unequal ranks on the two sides of the MLP matrices;

@@ -25,11 +25,30 @@ stubbed to identity) and asserts:
   7. rank placement (sq512 / short512 / long512): with all three ranks at
      32 the optimizer is bit-identical to r32; O/U get the intended rank
      on each side for all three matrix orientations.
+  8. Every variant of the 2026-11-25 batch differs from its base script
+     only in the lines it is meant to change.
+  9. cosmos_r0_norescale: with the switch back on, bit-identical to the
+     rank-0 control; with it off, the update is muon_update bit-for-bit on
+     square matrices and muon_update followed by the NorMuon step on
+     rectangular ones. On a rank-deficient input the control's update has
+     the full nominal norm and the variant's has Muon's short one, same
+     direction.
+ 10. Curvature-window SinkSOAP (off250 / off500 / off1250 / on1250): the
+     step outside the window is cosmos_r0_norescale's update bit-for-bit;
+     stepping the optimizer class reproduces, bit-for-bit, a reference
+     that calls the base SinkSOAP update inside the window and the
+     no-rescale control's update outside it, including Gram warm-up before
+     a late window; with the window always open the class is bit-identical
+     to the base SinkSOAP class.
+ 11. Rescale probe: update and state bit-identical to cosmos_r0_norescale
+     under both switch settings; the logged factor is nominal norm over
+     actual NS12 norm.
 
 Usage (repo root, in the container, PYTHONPATH=repo):
     python research_stack/test_variant_math_cpu.py
 """
 import difflib
+import hashlib
 
 import torch
 
@@ -396,6 +415,189 @@ def test_placement(r32, var, name):
     print(f"{name}: all-32 bit-identical to r32; sides get (square, short, long) ranks as set; unequal ranks run finite")
 
 
+RESC_OLD = ["update = update * (", "muon_norm / update.norm(dim=(-2, -1), keepdim=True).clamp_min(eps)", ")"]
+RESC_NEW = (["RESCALE_TO_MUON_NORM = False", "if RESCALE_TO_MUON_NORM:"] + RESC_OLD
+            + ["else:", "update = update * max(1.0, m / n) ** 0.5"])
+WINDOWS = {"off250": "0, 250", "off500": "0, 500", "off1250": "0, 1250", "on1250": "1250, 10**9"}
+# Frozen digests of the removed / added non-comment lines (window constant excluded).
+WINDOW_REM_SHA, WINDOW_ADD_SHA = "8cdf7444041e14ab", "25c98c9751cd094a"
+PROBE_REM = ["return update", "update = cosmos_r0_update(", "if step == train_steps or step % val_step_freq == 0:"]
+PROBE_ADD_SHA, DUMP_ADD_SHA = "c086d683e87434d5", "ab97162d15a18c64"
+STEPS_OLD, STEPS_NEW = ["train_steps = 3250"], ["train_steps = 6500"]
+
+
+def sha(lines):
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+
+
+def test_sources_1125():
+    """2026-11-25 batch: each new script = its base plus exactly the intended lines."""
+    n = 0
+    for s in (0, 1, 2):
+        got = code_changes(f"{V}cosmos_r0_seed{s}.py", f"{V}cosmos_r0_norescale_seed{s}.py")
+        assert got == (RESC_OLD, RESC_NEW), (s, got)
+        n += 1
+    for tag, win in WINDOWS.items():
+        for s in (0, 1):
+            rem, add = code_changes(f"{V}sinksoap_seed{s}.py", f"{V}sinksoap_{tag}_seed{s}.py")
+            const = f"CURVATURE_FROM, CURVATURE_UNTIL = {win}"
+            assert add.count(const) == 1, (tag, s)
+            rest = [x for x in add if x != const]
+            assert sha(rem) == WINDOW_REM_SHA and sha(rest) == WINDOW_ADD_SHA, (tag, s, sha(rem), sha(rest))
+            # the original SinkSOAP call survives verbatim inside the window branch
+            assert rem[0] == "update = gram_sinkhorn_normuon_update(" and all(x in add for x in rem), (tag, s)
+            n += 1
+    for base, fam in (("baseline", "baseline_6500"), ("cosmos_r0_norescale", "cosmos_r0_norescale_6500"),
+                      ("sinksoap", "sinksoap_6500")):
+        for s in (0, 1):
+            got = code_changes(f"{V}{base}_seed{s}.py", f"{V}{fam}_seed{s}.py")
+            assert got == (STEPS_OLD, STEPS_NEW), (fam, s, got)
+            n += 1
+    rem, add = code_changes(f"{V}cosmos_r0_norescale_seed0.py", f"{V}cosmos_r0_rescaleprobe_seed0.py")
+    assert rem == PROBE_REM and sha(add) == PROBE_ADD_SHA, (rem, sha(add))
+    rem, add = code_changes(f"{V}sinksoap_seed0.py", f"{V}sinksoap_earlydump_seed0.py")
+    assert rem == [] and sha(add) == DUMP_ADD_SHA, (rem, sha(add))
+    print(f"sources (2026-11-25 batch): {n + 2} new scripts differ from their base only in the intended lines")
+
+
+def r0_state(m, n):
+    return torch.zeros(m, n), (torch.zeros(m, 1) if m >= n else torch.zeros(1, n))
+
+
+def block_input(m, n, k, seed):
+    # Exact zeros outside a k x k block: rank k survives the bf16 cast inside NS.
+    g = torch.zeros(m, n)
+    g[:k, :k] = torch.randn(k, k, generator=torch.Generator().manual_seed(seed))
+    return g
+
+
+def test_norescale(base, var):
+    """Control without the fixed-norm rescale = Muon, plus the NorMuon step on rectangular matrices."""
+    assert var["RESCALE_TO_MUON_NORM"] is False
+    fa, fb = base["cosmos_r0_update"], var["cosmos_r0_update"]
+    k = 12
+    for m, n in SHAPES:
+        var["RESCALE_TO_MUON_NORM"] = True
+        (ma, sa), (mb, sb) = r0_state(m, n), r0_state(m, n)
+        for g in grads(m, n, 4, seed=7 + m):
+            assert torch.equal(fa(g.clone(), ma, sa), fb(g.clone(), mb, sb)), (m, n)
+            assert torch.equal(ma, mb) and torch.equal(sa, sb), (m, n)
+        var["RESCALE_TO_MUON_NORM"] = False
+        (ma, _), (mb, sb) = r0_state(m, n), r0_state(m, n)
+        sm_ext, worst = sb.clone(), 0.0
+        for g in grads(m, n, 6, seed=7 + m):
+            u_muon = var["muon_update"](g.clone(), ma)
+            u = fb(g.clone(), mb, sb)
+            assert torch.equal(ma, mb), (m, n)
+            assert u.dtype == torch.bfloat16 and torch.isfinite(u.float()).all(), (m, n)
+            if m == n:
+                assert torch.equal(u, u_muon), (m, n)
+                assert float(sb.abs().sum()) == 0.0, (m, n)
+            else:
+                worst = max(worst, rel(normuon_post(u_muon, sm_ext), u))
+                assert torch.allclose(sm_ext, sb, rtol=1e-5, atol=0.0), (m, n)
+        assert worst < 1e-2, (m, n, worst)
+        g = block_input(m, n, k, seed=11 + m)
+        target = (max(1.0, m / n) * min(m, n)) ** 0.5
+        var["RESCALE_TO_MUON_NORM"] = True
+        u_on = fb(g.clone(), *r0_state(m, n)).float()
+        var["RESCALE_TO_MUON_NORM"] = False
+        u_off = fb(g.clone(), *r0_state(m, n)).float()
+        ratio = (u_off.norm() / u_on.norm()).item()
+        cosine = ((u_on * u_off).sum() / (u_on.norm() * u_off.norm())).item()
+        print(f"norescale {m}x{n}: rank-{k} input, update norm {ratio:.3f}x the control's "
+              f"(sqrt(k/min) = {(k / min(m, n)) ** 0.5:.3f}), cosine {cosine:.6f}"
+              + ("" if m == n else f"; full-rank inputs match muon_update + NorMuon step to {worst:.2e}"))
+        assert abs(u_on.norm().item() / target - 1) < 2e-2, (m, n)
+        assert abs(ratio / (k / min(m, n)) ** 0.5 - 1) < 0.08, (m, n, ratio)
+        assert cosine > 0.999, (m, n, cosine)
+    print("norescale: switch on bit-identical to the control; off = muon_update (bit-identical, square) "
+          "or muon_update + NorMuon step (rectangular)")
+
+
+def test_window(base, var, ctl, tag):
+    """Curvature-window SinkSOAP: SinkSOAP inside the window, the no-rescale control outside."""
+    assert ctl["RESCALE_TO_MUON_NORM"] is False
+    fa, fb = ctl["cosmos_r0_update"], var["muon_normuon_update"]
+    for m, n in SHAPES:
+        (ma, sa), (mb, sb) = r0_state(m, n), r0_state(m, n)
+        for g in grads(m, n, 5, seed=9 + m):
+            assert torch.equal(fa(g.clone(), ma, sa), fb(g.clone(), mb, sb)), (tag, m, n)
+            assert torch.equal(ma, mb) and torch.equal(sa, sb), (tag, m, n)
+    shapes = [(96, 24), (48, 48), (24, 96)]
+    lr, wd, T = 0.04, 0.025, 7
+    gen = torch.Generator().manual_seed(21)
+    init = [0.1 * torch.randn(m, n, generator=gen) for m, n in shapes]
+    G = [[grads(m, n, 1, seed=100 * t + m)[0] for m, n in shapes] for t in range(T)]
+
+    def reference(FROM, UNTIL, WARM):
+        ps = [w.clone() for w in init]
+        st = [dict(momentum=torch.zeros(m, n), left_gram=torch.zeros(m, m), right_gram=torch.zeros(n, n),
+                   second_momentum=torch.zeros(m, 1) if m >= n else torch.zeros(1, n)) for m, n in shapes]
+        for t in range(T):
+            for i in range(len(shapes)):
+                g, s = G[t][i], st[i]
+                if FROM <= t < UNTIL:
+                    u = base["gram_sinkhorn_normuon_update"](grad=g.clone(), **s)
+                else:
+                    if FROM - WARM <= t < FROM:
+                        s["left_gram"].lerp_(g @ g.T, 1.0 - 0.95)
+                        s["right_gram"].lerp_(g.T @ g, 1.0 - 0.95)
+                    u = fa(g.clone(), s["momentum"], s["second_momentum"])
+                ps[i].mul_(1.0 - lr * wd)
+                ps[i].add_(u, alpha=-lr)
+        return ps, st
+
+    def through_class(ns):
+        params = [torch.nn.Parameter(w.clone()) for w in init]
+        opt = ns["SinkSOAP"](list(params), lr=lr, weight_decay=wd)
+        for t in range(T):
+            for p, g in zip(params, G[t]):
+                p.grad = g.clone()
+            opt.step()
+        return [p.detach() for p in params], [opt.state[p] for p in params]
+
+    keep = (var["CURVATURE_FROM"], var["CURVATURE_UNTIL"], var["GRAM_WARMUP"])
+    assert f"{keep[0]}, {keep[1]}" == WINDOWS[tag].replace("10**9", str(10**9)) and keep[2] == 200, (tag, keep)
+    cases = {"always on": (0, 10**9, 200), "off at 3": (0, 3, 200),
+             "on at 4, warm-up 2": (4, 10**9, 2), "window 2-5, warm-up 1": (2, 5, 1)}
+    for name, (FROM, UNTIL, WARM) in cases.items():
+        var["CURVATURE_FROM"], var["CURVATURE_UNTIL"], var["GRAM_WARMUP"] = FROM, UNTIL, WARM
+        ps, st = through_class(var)
+        ref_ps, ref_st = reference(FROM, UNTIL, WARM)
+        for i in range(len(shapes)):
+            assert torch.equal(ps[i], ref_ps[i]), (tag, name, shapes[i])
+            for key in ("momentum", "left_gram", "right_gram", "second_momentum"):
+                assert torch.equal(st[i][key], ref_st[i][key]), (tag, name, shapes[i], key)
+    var["CURVATURE_FROM"], var["CURVATURE_UNTIL"], var["GRAM_WARMUP"] = 0, 10**9, 200
+    ps_on, base_ps = through_class(var)[0], through_class(base)[0]
+    assert all(torch.equal(a, b) for a, b in zip(ps_on, base_ps)), tag
+    var["CURVATURE_FROM"], var["CURVATURE_UNTIL"] = 0, 3
+    moved = max(rel(a, b) for a, b in zip(base_ps, through_class(var)[0]))
+    assert moved > 1e-3, (tag, moved)       # the hand-off changes the trajectory: the checks are not vacuous
+    var["CURVATURE_FROM"], var["CURVATURE_UNTIL"], var["GRAM_WARMUP"] = keep
+    print(f"window {tag}: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit "
+          f"for {len(cases)} windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by {moved:.2e}")
+
+
+def test_probe(ctl, probe):
+    k = 12
+    for flag in (True, False):
+        ctl["RESCALE_TO_MUON_NORM"] = probe["RESCALE_TO_MUON_NORM"] = flag
+        for m, n in SHAPES:
+            (ma, sa), (mb, sb) = r0_state(m, n), r0_state(m, n)
+            for g in grads(m, n, 3, seed=13 + m):
+                u = ctl["cosmos_r0_update"](g.clone(), ma, sa)
+                u2, f = probe["cosmos_r0_update"](g.clone(), mb, sb)
+                assert torch.equal(u, u2) and torch.equal(ma, mb) and torch.equal(sa, sb), (flag, m, n)
+                assert f.numel() == 1 and 0.95 < float(f) < 1.1, (flag, m, n, float(f))
+            _, f = probe["cosmos_r0_update"](block_input(m, n, k, seed=11 + m), *r0_state(m, n))
+            assert abs(float(f) / (min(m, n) / k) ** 0.5 - 1) < 0.08, (flag, m, n, float(f))
+    ctl["RESCALE_TO_MUON_NORM"] = probe["RESCALE_TO_MUON_NORM"] = False
+    print("rescale probe: update and state bit-identical to cosmos_r0_norescale under both settings; "
+          "factor = nominal / actual NS12 norm")
+
+
 def main():
     torch.set_num_threads(4)
     r32 = load(V + "cosmos_r32_seed0.py")
@@ -414,6 +616,13 @@ def main():
     test_sinksoap_nonormuon(load(V + "sinksoap_seed0.py"), load(V + "sinksoap_nonormuon_seed0.py"))
     for name in PLACEMENTS:
         test_placement(r32, load(V + f"cosmos_r32_{name}_seed0.py"), name)
+    test_sources_1125()
+    ctl = load(V + "cosmos_r0_norescale_seed0.py")
+    test_norescale(load(V + "cosmos_r0_seed0.py"), ctl)
+    sink = load(V + "sinksoap_seed0.py")
+    for tag in WINDOWS:
+        test_window(sink, load(V + f"sinksoap_{tag}_seed0.py"), ctl, tag)
+    test_probe(ctl, load(V + "cosmos_r0_rescaleprobe_seed0.py"))
     print("VARIANT_MATH_OK")
 
 

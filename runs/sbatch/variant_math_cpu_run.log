@@ -29,4 +29,14 @@ sinksoap nonormuon: same function as base; apply_normuon=False leaves square cas
 sq512: all-32 bit-identical to r32; sides get (square, short, long) ranks as set; unequal ranks run finite
 short512: all-32 bit-identical to r32; sides get (square, short, long) ranks as set; unequal ranks run finite
 long512: all-32 bit-identical to r32; sides get (square, short, long) ranks as set; unequal ranks run finite
+sources (2026-11-25 batch): 19 new scripts differ from their base only in the intended lines
+norescale 64x64: rank-12 input, update norm 0.433x the control's (sqrt(k/min) = 0.433), cosine 0.999999
+norescale 192x48: rank-12 input, update norm 0.500x the control's (sqrt(k/min) = 0.500), cosine 1.000000; full-rank inputs match muon_update + NorMuon step to 1.68e-03
+norescale 48x192: rank-12 input, update norm 0.493x the control's (sqrt(k/min) = 0.500), cosine 0.999997; full-rank inputs match muon_update + NorMuon step to 1.70e-03
+norescale: switch on bit-identical to the control; off = muon_update (bit-identical, square) or muon_update + NorMuon step (rectangular)
+window off250: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit for 4 windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by 2.01e-01
+window off500: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit for 4 windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by 2.01e-01
+window off1250: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit for 4 windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by 2.01e-01
+window on1250: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit for 4 windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by 2.01e-01
+rescale probe: update and state bit-identical to cosmos_r0_norescale under both settings; factor = nominal / actual NS12 norm
 VARIANT_MATH_OK

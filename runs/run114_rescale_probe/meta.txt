@@ -1,0 +1,3 @@
+run114 rescale-factor probe 1-GPU @ HEAD
+variant: variants/train_gpt_cosmos_r0_rescaleprobe_seed0.py (as is, then with RESCALE_TO_MUON_NORM = True)
+1 GPU, first 150 steps of the 3250-step schedule, seed 0

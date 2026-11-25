@@ -1,0 +1,3 @@
+run99 SinkSOAP to step 500 then no-rescale control seed0 8-GPU @ HEAD
+variant: variants/train_gpt_sinksoap_off500_seed0.py
+8 GPUs, 3250 steps, ckpt OFF (world_size assert)

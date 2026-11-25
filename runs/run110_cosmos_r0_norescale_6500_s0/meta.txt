@@ -1,0 +1,3 @@
+run110 no-rescale control 6500 steps seed0 8-GPU @ HEAD
+variant: variants/train_gpt_cosmos_r0_norescale_6500_seed0.py
+8 GPUs, 6500 steps, ckpt OFF (world_size assert)

@@ -1,0 +1,3 @@
+run109 Muon 6500 steps seed1 8-GPU @ HEAD
+variant: variants/train_gpt_baseline_6500_seed1.py
+8 GPUs, 6500 steps, ckpt OFF (world_size assert)

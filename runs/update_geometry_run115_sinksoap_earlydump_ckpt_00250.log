@@ -1,0 +1,212 @@
+ckpt runs/run115_sinksoap_earlydump/checkpoints/ckpt_00250.pt step=250 n_params=72 keys=['grad', 'left_gram', 'momentum', 'right_gram', 'second_momentum']
+  param  0 mlp.fc 3072x768    cos(sink,muon)=0.916 r32->muon 0.195 r512->muon 0.391 [7s]
+  param 12 mlp.proj 768x3072  cos(sink,muon)=0.838 r32->muon 0.258 r512->muon 0.529 [42s]
+  param 24 attn 768x768       cos(sink,muon)=0.795 r32->muon 0.402 r512->muon 0.656 [81s]
+  param 36 attn 768x768       cos(sink,muon)=0.769 r32->muon 0.416 r512->muon 0.693 [91s]
+  param 48 attn 768x768       cos(sink,muon)=0.790 r32->muon 0.404 r512->muon 0.664 [100s]
+  param 60 attn 768x768       cos(sink,muon)=0.793 r32->muon 0.401 r512->muon 0.659 [110s]
+
+== means over layers, by matrix type ==
+
+-- mlp.fc 3072x768 (n=12)
+   cos_sink_muon              mean    0.9232   min    0.9153   max    0.9281
+   rel_sink_muon              mean    0.3918   min    0.3791   max    0.4115
+   share_A2_below_eps         mean    0.0010   min    0.0003   max    0.0012
+   mom_fro                    mean  332.4114   min  240.7014   max  837.5646
+   sink_sv_q05                mean    0.5387   min    0.5218   max    0.5508
+   sink_sv_q25                mean    0.7297   min    0.7127   max    0.7380
+   sink_sv_q50                mean    0.9439   min    0.9309   max    0.9503
+   sink_sv_q75                mean    1.1785   min    1.1753   max    1.1821
+   sink_sv_q95                mean    1.4355   min    1.4216   max    1.4612
+   sink_sv_max                mean    1.8532   min    1.7119   max    2.0921
+   k32_energy_muon            mean    0.0035   min    0.0027   max    0.0050
+   k32_energy_sink            mean    0.0020   min    0.0018   max    0.0024
+   k32_cos_top                mean    0.9428   min    0.9291   max    0.9543
+   k32_cos_rest               mean    0.9236   min    0.9170   max    0.9284
+   k32_diagdom                mean    0.0433   min    0.0041   max    0.1085
+   k128_energy_muon           mean    0.0241   min    0.0216   max    0.0295
+   k128_energy_sink           mean    0.0145   min    0.0134   max    0.0156
+   k128_cos_top               mean    0.9170   min    0.8920   max    0.9314
+   k128_cos_rest              mean    0.9237   min    0.9186   max    0.9283
+   k128_diagdom               mean    0.0290   min    0.0031   max    0.0779
+   k256_energy_muon           mean    0.0671   min    0.0621   max    0.0776
+   k256_energy_sink           mean    0.0398   min    0.0388   max    0.0412
+   k256_cos_top               mean    0.9270   min    0.9042   max    0.9356
+   k256_cos_rest              mean    0.9220   min    0.9156   max    0.9268
+   k256_diagdom               mean    0.0246   min    0.0028   max    0.0674
+   k512_energy_muon           mean    0.1992   min    0.1912   max    0.2171
+   k512_energy_sink           mean    0.1222   min    0.1204   max    0.1236
+   k512_cos_top               mean    0.9331   min    0.9152   max    0.9406
+   k512_cos_rest              mean    0.9155   min    0.9065   max    0.9204
+   k512_diagdom               mean    0.0208   min    0.0023   max    0.0578
+   step_on_sv0-32             mean    1.1092   min    1.0991   max    1.1202
+   step_on_sv32-128           mean    1.0850   min    1.0730   max    1.0926
+   step_on_sv128-256          mean    1.0417   min    1.0298   max    1.0524
+   step_on_sv256-512          mean    0.9350   min    0.9263   max    0.9384
+   step_on_sv512-768          mean    0.7681   min    0.7438   max    0.7772
+   offdiag_energy             mean    0.0739   min    0.0675   max    0.0840
+   diff_spectral              mean    0.1528   min    0.1447   max    0.1728
+   diff_rotation              mean    0.4519   min    0.3988   max    0.4925
+   diff_outside               mean    0.3953   min    0.3546   max    0.4537
+   diff_parts_sum             mean    1.0000   min    1.0000   max    1.0000
+   step_negative_share        mean    0.0000   min    0.0000   max    0.0000
+   sv_exponent                mean    0.2004   min    0.1802   max    0.2157
+   sv_exponent_r2             mean    0.8611   min    0.7908   max    0.8762
+   own_profile_way            mean    0.0637   min    0.0585   max    0.0737
+   pow0.05_way                mean    0.0246   min    0.0212   max    0.0260
+   pow0.1_way                 mean    0.0418   min    0.0366   max    0.0439
+   pow0.15_way                mean    0.0508   min    0.0453   max    0.0530
+   pow0.2_way                 mean    0.0505   min    0.0452   max    0.0542
+   pow0.3_way                 mean    0.0198   min    0.0038   max    0.0286
+   fixed_profile_way          mean    0.0609   min    0.0553   max    0.0687
+   fixed_profile_cos_sink     mean    0.9322   min    0.9246   max    0.9371
+   fixed_profile_rel_to_muon  mean    0.1456   min    0.1456   max    0.1456
+   r32_rel_to_muon            mean    0.1801   min    0.1701   max    0.1994
+   r32_rel_to_sink            mean    0.3761   min    0.3641   max    0.3920
+   r128_rel_to_muon           mean    0.2801   min    0.2679   max    0.3011
+   r128_rel_to_sink           mean    0.3355   min    0.3268   max    0.3465
+   r256_rel_to_muon           mean    0.3307   min    0.3174   max    0.3509
+   r256_rel_to_sink           mean    0.2896   min    0.2838   max    0.2996
+   r512_rel_to_muon           mean    0.3675   min    0.3539   max    0.3909
+   r512_rel_to_sink           mean    0.2130   min    0.2011   max    0.2232
+   r768_rel_to_muon           mean    0.3763   min    0.3622   max    0.3998
+   r768_rel_to_sink           mean    0.1648   min    0.1489   max    0.1724
+
+-- mlp.proj 768x3072 (n=12)
+   cos_sink_muon              mean    0.8701   min    0.8382   max    0.8848
+   rel_sink_muon              mean    0.5089   min    0.4800   max    0.5688
+   share_A2_below_eps         mean    0.0007   min    0.0002   max    0.0008
+   mom_fro                    mean  685.8331   min  354.4028   max 2729.4585
+   sink_sv_q05                mean    0.5111   min    0.4927   max    0.5220
+   sink_sv_q25                mean    0.7150   min    0.6941   max    0.7255
+   sink_sv_q50                mean    0.9419   min    0.9256   max    0.9495
+   sink_sv_q75                mean    1.1869   min    1.1837   max    1.1896
+   sink_sv_q95                mean    1.4442   min    1.4254   max    1.4830
+   sink_sv_max                mean    1.6437   min    1.5796   max    1.7599
+   k32_energy_muon            mean    0.0051   min    0.0046   max    0.0058
+   k32_energy_sink            mean    0.0017   min    0.0015   max    0.0020
+   k32_cos_top                mean    0.8974   min    0.8625   max    0.9327
+   k32_cos_rest               mean    0.8729   min    0.8412   max    0.8873
+   k32_diagdom                mean    0.0703   min    0.0175   max    0.1041
+   k128_energy_muon           mean    0.0347   min    0.0330   max    0.0373
+   k128_energy_sink           mean    0.0129   min    0.0120   max    0.0137
+   k128_cos_top               mean    0.9045   min    0.8875   max    0.9207
+   k128_cos_rest              mean    0.8781   min    0.8488   max    0.8912
+   k128_diagdom               mean    0.0525   min    0.0138   max    0.0766
+   k256_energy_muon           mean    0.0952   min    0.0911   max    0.1043
+   k256_energy_sink           mean    0.0382   min    0.0366   max    0.0391
+   k256_cos_top               mean    0.9135   min    0.8982   max    0.9258
+   k256_cos_rest              mean    0.8811   min    0.8548   max    0.8928
+   k256_diagdom               mean    0.0451   min    0.0123   max    0.0706
+   k512_energy_muon           mean    0.2683   min    0.2572   max    0.2952
+   k512_energy_sink           mean    0.1221   min    0.1204   max    0.1229
+   k512_cos_top               mean    0.9151   min    0.8995   max    0.9248
+   k512_cos_rest              mean    0.8821   min    0.8620   max    0.8925
+   k512_diagdom               mean    0.0384   min    0.0109   max    0.0653
+   step_on_sv0-32             mean    0.9913   min    0.8986   max    1.0350
+   step_on_sv32-128           mean    1.0289   min    0.9859   max    1.0470
+   step_on_sv128-256          mean    0.9959   min    0.9671   max    1.0077
+   step_on_sv256-512          mean    0.8904   min    0.8677   max    0.9031
+   step_on_sv512-768          mean    0.7122   min    0.6750   max    0.7347
+   offdiag_energy             mean    0.0850   min    0.0757   max    0.1008
+   diff_spectral              mean    0.1332   min    0.1178   max    0.1442
+   diff_rotation              mean    0.2784   min    0.2468   max    0.3234
+   diff_outside               mean    0.5883   min    0.5588   max    0.6155
+   diff_parts_sum             mean    1.0000   min    1.0000   max    1.0000
+   step_negative_share        mean    0.0000   min    0.0000   max    0.0000
+   sv_exponent                mean    0.2164   min    0.1597   max    0.2435
+   sv_exponent_r2             mean    0.7422   min    0.6040   max    0.8115
+   own_profile_way            mean    0.0398   min    0.0307   max    0.0442
+   pow0.05_way                mean    0.0126   min    0.0093   max    0.0141
+   pow0.1_way                 mean    0.0215   min    0.0153   max    0.0244
+   pow0.15_way                mean    0.0260   min    0.0173   max    0.0309
+   pow0.2_way                 mean    0.0259   min    0.0142   max    0.0332
+   pow0.3_way                 mean    0.0095   min   -0.0193   max    0.0234
+   fixed_profile_way          mean    0.0378   min    0.0289   max    0.0421
+   fixed_profile_cos_sink     mean    0.8797   min    0.8480   max    0.8938
+   fixed_profile_rel_to_muon  mean    0.1503   min    0.1503   max    0.1503
+   r32_rel_to_muon            mean    0.2337   min    0.2220   max    0.2584
+   r32_rel_to_sink            mean    0.4863   min    0.4566   max    0.5473
+   r128_rel_to_muon           mean    0.3658   min    0.3463   max    0.4074
+   r128_rel_to_sink           mean    0.4344   min    0.4079   max    0.4872
+   r256_rel_to_muon           mean    0.4270   min    0.4025   max    0.4797
+   r256_rel_to_sink           mean    0.3825   min    0.3592   max    0.4251
+   r512_rel_to_muon           mean    0.4694   min    0.4429   max    0.5291
+   r512_rel_to_sink           mean    0.2981   min    0.2767   max    0.3331
+   r768_rel_to_muon           mean    0.4830   min    0.4556   max    0.5444
+   r768_rel_to_sink           mean    0.2385   min    0.2172   max    0.2695
+
+-- attn 768x768 (n=48)
+   cos_sink_muon              mean    0.7775   min    0.7400   max    0.8001
+   rel_sink_muon              mean    0.6667   min    0.6322   max    0.7212
+   share_A2_below_eps         mean    0.0014   min    0.0003   max    0.0022
+   mom_fro                    mean  235.7925   min   74.4728   max 1113.2512
+   sink_sv_q05                mean    0.0632   min    0.0512   max    0.0709
+   sink_sv_q25                mean    0.3332   min    0.2788   max    0.3602
+   sink_sv_q50                mean    0.7338   min    0.6611   max    0.7720
+   sink_sv_q75                mean    1.2468   min    1.2106   max    1.2652
+   sink_sv_q95                mean    1.8549   min    1.8035   max    1.9642
+   sink_sv_max                mean    2.4115   min    2.0906   max    2.7967
+   k32_energy_muon            mean    0.0074   min    0.0047   max    0.0099
+   k32_energy_sink            mean    0.0052   min    0.0036   max    0.0074
+   k32_cos_top                mean    0.9196   min    0.8401   max    0.9675
+   k32_cos_rest               mean    0.7699   min    0.7317   max    0.7924
+   k32_diagdom                mean    0.1094   min    0.0059   max    0.6906
+   k128_energy_muon           mean    0.0516   min    0.0404   max    0.0579
+   k128_energy_sink           mean    0.0410   min    0.0357   max    0.0477
+   k128_cos_top               mean    0.9023   min    0.8516   max    0.9387
+   k128_cos_rest              mean    0.7491   min    0.7138   max    0.7744
+   k128_diagdom               mean    0.0780   min    0.0051   max    0.5461
+   k256_energy_muon           mean    0.1508   min    0.1346   max    0.1591
+   k256_energy_sink           mean    0.1292   min    0.1237   max    0.1383
+   k256_cos_top               mean    0.8905   min    0.8527   max    0.9151
+   k256_cos_rest              mean    0.7184   min    0.6853   max    0.7497
+   k256_diagdom               mean    0.0678   min    0.0047   max    0.4978
+   k512_energy_muon           mean    0.4754   min    0.4636   max    0.4824
+   k512_energy_sink           mean    0.4546   min    0.4513   max    0.4590
+   k512_cos_top               mean    0.8469   min    0.8099   max    0.8673
+   k512_cos_rest              mean    0.6445   min    0.6103   max    0.6922
+   k512_diagdom               mean    0.0609   min    0.0044   max    0.4638
+   step_on_sv0-32             mean    1.3104   min    1.2345   max    1.3847
+   step_on_sv32-128           mean    1.2829   min    1.2188   max    1.3812
+   step_on_sv128-256          mean    1.1253   min    1.0754   max    1.1790
+   step_on_sv256-512          mean    0.8144   min    0.7445   max    0.8444
+   step_on_sv512-768          mean    0.3106   min    0.2738   max    0.3311
+   offdiag_energy             mean    0.2412   min    0.1894   max    0.2879
+   diff_spectral              mean    0.4591   min    0.4175   max    0.5316
+   diff_rotation              mean    0.5409   min    0.4684   max    0.5825
+   diff_outside               mean    0.0000   min    0.0000   max    0.0000
+   diff_parts_sum             mean    1.0000   min    1.0000   max    1.0000
+   step_negative_share        mean    0.0013   min    0.0000   max    0.0039
+   sv_exponent                mean    0.5728   min    0.5028   max    0.6694
+   sv_exponent_r2             mean    0.8766   min    0.8384   max    0.9066
+   own_profile_way            mean    0.2398   min    0.2075   max    0.2962
+   pow0.05_way                mean    0.0573   min    0.0544   max    0.0617
+   pow0.1_way                 mean    0.1060   min    0.1001   max    0.1153
+   pow0.15_way                mean    0.1450   min    0.1346   max    0.1604
+   pow0.2_way                 mean    0.1734   min    0.1574   max    0.1962
+   pow0.3_way                 mean    0.1957   min    0.1647   max    0.2373
+   fixed_profile_way          mean    0.2372   min    0.2043   max    0.2922
+   fixed_profile_cos_sink     mean    0.8701   min    0.8416   max    0.8997
+   fixed_profile_rel_to_muon  mean    0.4640   min    0.4640   max    0.4640
+   own_basis_max_dev          mean    0.1031   min    0.0002   max    0.9392
+   r32_rel_to_muon            mean    0.4054   min    0.3937   max    0.4224
+   r32_rel_to_sink            mean    0.6380   min    0.6016   max    0.6907
+   r128_rel_to_muon           mean    0.6055   min    0.5792   max    0.6414
+   r128_rel_to_sink           mean    0.5542   min    0.5228   max    0.5927
+   r256_rel_to_muon           mean    0.6743   min    0.6434   max    0.7221
+   r256_rel_to_sink           mean    0.4475   min    0.4243   max    0.4690
+   r512_rel_to_muon           mean    0.6808   min    0.6478   max    0.7329
+   r512_rel_to_sink           mean    0.2287   min    0.2155   max    0.2394
+   r768_rel_to_muon           mean    0.6667   min    0.6322   max    0.7212
+   r768_rel_to_sink           mean    0.0000   min    0.0000   max    0.0001
+
+== step along the momentum's singular directions (profile, Muon = 1) and the momentum's singular values over their rms (sigma): 24 bands of equal width, largest first, layer means ==
+   mlp.fc 3072x768    profile  1.109 1.087 1.088 1.080 1.066 1.049 1.035 1.017 1.000 0.981 0.963 0.944 0.926 0.908 0.889 0.870 0.851 0.830 0.809 0.786 0.763 0.735 0.705 0.667
+   mlp.fc 3072x768    sigma    2.923 1.444 1.155 0.990 0.875 0.786 0.714 0.653 0.600 0.553 0.511 0.472 0.437 0.405 0.374 0.346 0.320 0.295 0.271 0.248 0.227 0.205 0.183 0.158
+   mlp.proj 768x3072  profile  0.991 1.027 1.033 1.027 1.017 1.004 0.989 0.973 0.956 0.938 0.920 0.902 0.881 0.862 0.843 0.822 0.801 0.778 0.756 0.731 0.706 0.677 0.645 0.605
+   mlp.proj 768x3072  sigma    2.706 1.289 1.052 0.911 0.811 0.734 0.670 0.616 0.570 0.528 0.490 0.456 0.425 0.396 0.369 0.343 0.320 0.297 0.275 0.254 0.234 0.214 0.193 0.169
+   attn 768x768       profile  1.310 1.320 1.285 1.243 1.197 1.150 1.101 1.053 1.002 0.950 0.898 0.845 0.790 0.735 0.677 0.618 0.557 0.492 0.426 0.356 0.282 0.205 0.125 0.042
+   attn 768x768       sigma    3.079 1.320 0.982 0.788 0.655 0.555 0.476 0.411 0.357 0.311 0.270 0.235 0.205 0.177 0.152 0.130 0.110 0.092 0.075 0.060 0.045 0.031 0.019 0.006
+
+UPDATE_GEOMETRY_OK 119s

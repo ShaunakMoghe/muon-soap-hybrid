@@ -12,10 +12,30 @@ All in fp64, before the NorMuon step, scaled to the Muon Frobenius norm.
 Momentum buffer stands in for the Nesterov momentum, as in
 deflation_spectra_scratch.py, unless the state also holds the step's
 gradient (run 115 dumps): then the exact Nesterov momentum is rebuilt.
-"""
-import sys, time, torch
 
-CKPT = sys.argv[1] if len(sys.argv) > 1 else "runs/run13_warmstart/checkpoints/ckpt_02750.pt"
+The difference between the two updates is also split in the momentum's
+own singular basis M = U S V^T, in units where Muon is U V^T. With
+B = U^T X_sink V:
+  diff_spectral  sum_i (B_ii - 1)^2      step sizes along Muon's own directions
+  diff_rotation  sum_{i != j} B_ij^2     mixing between those directions
+  diff_outside   ||X_sink - U B V^T||^2  outside the momentum's row/column space
+                                         (rectangular matrices only)
+as shares of ||X_sink - Muon||^2 (the three add to 1). "..._way" keys are
+the share of the way from Muon to SinkSOAP, 1 - ||X - SinkSOAP|| /
+||Muon - SinkSOAP||, of an update with Muon's singular vectors and a
+changed step profile: SinkSOAP's own diagonal (own_profile), a power of
+the momentum's singular values (pow<a>: U S^a V^T, a = 0 is Muon), or a
+fixed profile by rank position read from --profile-in=<json>
+(--profile-out=<json> writes the layer-mean diagonal per matrix type).
+"""
+import json, sys, time, torch
+
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OPTS = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
+CKPT = ARGS[0] if ARGS else "runs/run13_warmstart/checkpoints/ckpt_02750.pt"
+PROFILE_IN, PROFILE_OUT = OPTS.get("profile-in"), OPTS.get("profile-out")
+NB = 24                                   # bands of the printed step profile
+POWERS = (0.05, 0.1, 0.15, 0.2, 0.3)
 RANKS = (32, 128, 256, 512, 768)
 KS = (32, 128, 256, 512)
 BANDS = ((0, 32), (32, 128), (128, 256), (256, 512), (512, 768))
@@ -100,7 +120,8 @@ def main():
     ck = torch.load(CKPT, map_location="cpu", weights_only=False)
     st = ck["optims"][1]["state"]
     print(f"ckpt {CKPT} step={ck['step']} n_params={len(st)} keys={sorted(st[0].keys())}", flush=True)
-    agg = {}
+    agg, vecs, full = {}, {}, {}
+    prof_in = json.load(open(PROFILE_IN))["profiles"] if PROFILE_IN else None
     for i in sorted(st):
         s = st[i]
         M = s["momentum"].double()
@@ -137,6 +158,38 @@ def main():
         for a, b in BANDS:
             d[f"step_on_sv{a}-{b}"] = dg[a:b].mean().item()
         d["offdiag_energy"] = 1 - (dg.square().sum() / B.square().sum()).item()
+        k = dg.numel()
+        tot = ((Xs - Xm).norm() / unit).square().item()
+        spec = (dg - 1).square().sum().item()
+        rot = (B.square().sum() - dg.square().sum()).item()
+        outside = (Xs / unit - UM @ B @ VMh).square().sum().item()
+        d["diff_spectral"], d["diff_rotation"], d["diff_outside"] = spec / tot, rot / tot, outside / tot
+        d["diff_parts_sum"] = (spec + rot + outside) / tot      # 1 unless the momentum is rank deficient
+        pos = (dg > 0) & (SM > 0)
+        d["step_negative_share"] = 1 - pos.double().mean().item()
+        x, y = SM[pos].log(), dg[pos].log()
+        xc, yc = x - x.mean(), y - y.mean()
+        d["sv_exponent"] = ((xc * yc).sum() / xc.square().sum()).item()      # fit B_ii ~ S_i^a
+        d["sv_exponent_r2"] = ((xc * yc).sum() ** 2 / (xc.square().sum() * yc.square().sum())).item()
+
+        def way(X):                              # share of the way from Muon to SinkSOAP
+            return 1 - ((X - Xs).norm() / (Xm - Xs).norm()).item()
+
+        d["own_profile_way"] = way(to_norm((UM * dg.clamp_min(0)) @ VMh, m, n))
+        for a in POWERS:
+            d[f"pow{a}_way"] = way(to_norm((UM * (SM / SM.max()) ** a) @ VMh, m, n))
+        if prof_in:
+            Xf = to_norm((UM * torch.tensor(prof_in[typ], dtype=torch.float64)) @ VMh, m, n)
+            d["fixed_profile_way"], d["fixed_profile_cos_sink"] = way(Xf), cos(Xf, Xs)
+            d["fixed_profile_rel_to_muon"] = rel(Xf, Xm)
+        if m == n:                               # SinkSOAP in the momentum's own singular basis is Muon
+            D = sinkhorn(torch.diag(SM)).diagonal()
+            d["own_basis_max_dev"] = (D / D.mean() - 1).abs().max().item()
+        sn = SM / SM.square().mean().sqrt()
+        vecs.setdefault(typ, []).append({
+            "profile": [dg[j * k // NB:(j + 1) * k // NB].mean().item() for j in range(NB)],
+            "sigma": [sn[j * k // NB:(j + 1) * k // NB].mean().item() for j in range(NB)]})
+        full.setdefault(typ, []).append(dg.clone())
         for r in RANKS:
             C = cosmos(M, QL, QR, r)
             d[f"r{r}_rel_to_muon"] = rel(C, Xm)
@@ -151,7 +204,16 @@ def main():
         print(f"\n-- {typ} (n={len(ds)})")
         for key in ds[0]:
             vals = [x[key] for x in ds]
-            print(f"   {key:<22} mean {sum(vals)/len(vals):9.4f}   min {min(vals):9.4f}   max {max(vals):9.4f}")
+            print(f"   {key:<26} mean {sum(vals)/len(vals):9.4f}   min {min(vals):9.4f}   max {max(vals):9.4f}")
+    print(f"\n== step along the momentum's singular directions (profile, Muon = 1) and the momentum's"
+          f" singular values over their rms (sigma): {NB} bands of equal width, largest first, layer means ==")
+    for typ, vs in vecs.items():
+        for key in ("profile", "sigma"):
+            print(f"   {typ:<18} {key:<8} " + " ".join(f"{sum(v[key][j] for v in vs) / len(vs):.3f}" for j in range(NB)))
+    if PROFILE_OUT:
+        json.dump({"source": CKPT, "step": ck["step"],
+                   "profiles": {t: torch.stack(v).mean(0).tolist() for t, v in full.items()}}, open(PROFILE_OUT, "w"))
+        print(f"profile written: {PROFILE_OUT}")
     print(f"\nUPDATE_GEOMETRY_OK {time.time()-t0:.0f}s")
 
 

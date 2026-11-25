@@ -1,0 +1,44 @@
+ckpt runs/run115_sinksoap_earlydump/checkpoints/ckpt_00250.pt step=250 n_params=72
+  param  0 mlp.fc 3072x768    r32_top 0.043 r32_bottom 0.013 r32_random 0.008 r256_top 0.299 r256_bottom 0.098 r256_random 0.062 r512_top 0.509 r512_bottom 0.203 r512_random 0.133 [7s]
+  param 12 mlp.proj 768x3072  r32_top 0.038 r32_bottom -0.005 r32_random -0.013 r256_top 0.253 r256_bottom -0.050 r256_random -0.114 r512_top 0.428 r512_bottom -0.083 r512_random -0.170 [52s]
+  param 24 attn 768x768       r32_top 0.046 r32_bottom 0.024 r32_random 0.016 r256_top 0.337 r256_bottom 0.192 r256_random 0.135 r512_top 0.662 r512_bottom 0.447 r512_random 0.348 [106s]
+  param 36 attn 768x768       r32_top 0.042 r32_bottom 0.019 r32_random 0.010 r256_top 0.332 r256_bottom 0.164 r256_random 0.117 r512_top 0.663 r512_bottom 0.432 r512_random 0.339 [119s]
+  param 48 attn 768x768       r32_top 0.043 r32_bottom 0.027 r32_random 0.015 r256_top 0.318 r256_bottom 0.216 r256_random 0.142 r512_top 0.639 r512_bottom 0.496 r512_random 0.352 [133s]
+  param 60 attn 768x768       r32_top 0.047 r32_bottom 0.025 r32_random 0.017 r256_top 0.323 r256_bottom 0.212 r256_random 0.142 r512_top 0.645 r512_bottom 0.476 r512_random 0.355 [146s]
+
+== share of the way from Muon to SinkSOAP, means over layers ==
+
+-- mlp.fc 3072x768 (n=12)
+   r32_top        mean   0.0402   min   0.0329   max   0.0493
+   r32_bottom     mean   0.0180   min   0.0127   max   0.0213
+   r32_random     mean   0.0099   min   0.0047   max   0.0120
+   r256_top       mean   0.2606   min   0.2474   max   0.2987
+   r256_bottom    mean   0.1291   min   0.0884   max   0.1448
+   r256_random    mean   0.0753   min   0.0351   max   0.0963
+   r512_top       mean   0.4560   min   0.4424   max   0.5089
+   r512_bottom    mean   0.2602   min   0.1636   max   0.3017
+   r512_random    mean   0.1644   min   0.0634   max   0.2157
+
+-- mlp.proj 768x3072 (n=12)
+   r32_top        mean   0.0446   min   0.0379   max   0.0488
+   r32_bottom     mean   0.0016   min  -0.0052   max   0.0053
+   r32_random     mean  -0.0075   min  -0.0130   max  -0.0029
+   r256_top       mean   0.2483   min   0.2409   max   0.2620
+   r256_bottom    mean   0.0057   min  -0.0505   max   0.0327
+   r256_random    mean  -0.0560   min  -0.1143   max  -0.0265
+   r512_top       mean   0.4142   min   0.3990   max   0.4404
+   r512_bottom    mean   0.0116   min  -0.0829   max   0.0611
+   r512_random    mean  -0.0937   min  -0.1701   max  -0.0274
+
+-- attn 768x768 (n=48)
+   r32_top        mean   0.0431   min   0.0371   max   0.0496
+   r32_bottom     mean   0.0226   min   0.0130   max   0.0286
+   r32_random     mean   0.0148   min   0.0088   max   0.0190
+   r256_top       mean   0.3287   min   0.3142   max   0.3514
+   r256_bottom    mean   0.1863   min   0.1022   max   0.2292
+   r256_random    mean   0.1261   min   0.0552   max   0.1660
+   r512_top       mean   0.6567   min   0.6389   max   0.6763
+   r512_bottom    mean   0.4460   min   0.3107   max   0.5176
+   r512_random    mean   0.3426   min   0.2413   max   0.4113
+
+SUBSET_GEOMETRY_OK 159s

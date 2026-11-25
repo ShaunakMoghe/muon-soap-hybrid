@@ -17,12 +17,13 @@ cd "$PROJ"
 # Default: the run 13 checkpoint at step 2750 -> runs/update_geometry_run.log.
 # CKPTS="a.pt b.pt ..." (sbatch --export=ALL,CKPTS=...) analyses other states,
 # one log each: runs/update_geometry_<run dir>_<ckpt>.log.
+# GEOM_OPTS="--profile-in=<json>" or "--profile-out=<json>" is passed through.
 if [ -z "${CKPTS:-}" ]; then
-    apptainer exec --cleanenv "$SIF" python "$PROJ/runs/update_geometry_scratch.py" runs/run13_warmstart/checkpoints/ckpt_02750.pt 2>&1 | tee "$PROJ/runs/update_geometry_run.log"
+    apptainer exec --cleanenv "$SIF" python "$PROJ/runs/update_geometry_scratch.py" runs/run13_warmstart/checkpoints/ckpt_02750.pt ${GEOM_OPTS:-} 2>&1 | tee "$PROJ/runs/update_geometry_run.log"
 else
     for C in $CKPTS; do
         LOG="$PROJ/runs/update_geometry_$(basename "$(dirname "$(dirname "$C")")")_$(basename "$C" .pt).log"
-        apptainer exec --cleanenv "$SIF" python "$PROJ/runs/update_geometry_scratch.py" "$C" > "$LOG" 2>&1 || { echo "GEOMETRY_FAIL $C"; tail -20 "$LOG"; exit 1; }
+        apptainer exec --cleanenv "$SIF" python "$PROJ/runs/update_geometry_scratch.py" "$C" ${GEOM_OPTS:-} > "$LOG" 2>&1 || { echo "GEOMETRY_FAIL $C"; tail -20 "$LOG"; exit 1; }
         tail -1 "$LOG"
     done
 fi

@@ -4,7 +4,7 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-25 (runs 1–96; runs 97–115 queued).
+and provenance: `method_notes.md`. Last updated 2026-11-25 (runs 1–96, 114, 115; runs 97–113 queued).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -22,6 +22,11 @@ more step time than it saves. NorMuon adds about 0.004–0.005 at ranks
 full rank; below it the overlap is not established. The rank-0 code
 path starts slower than Muon, which changes how the rank-0 cells are
 read (Sec. 2.4).
+
+Where the full-rank update differs from Muon's, and when, is mapped
+from saved optimizer states in Sec. 2.5: no small subspace holds the
+difference, and it is step size on the attention matrices and
+direction on the MLP matrices. That section is descriptive.
 
 ## 1. Setup
 
@@ -412,7 +417,9 @@ SinkSOAP at about 9 s.
 
 ### 2.5 When the lead is built, and how the updates differ (descriptive)
 
-Nothing in this section is an intervention; runs 97–115 are the tests.
+Nothing in this section is an intervention. Runs 97–113 test the
+timing; what the difference between the updates is made of has no test
+yet.
 
 Lead in steps of an arm over a reference at step t: the step at which
 the reference's val curve reaches the arm's loss at t, minus t
@@ -444,38 +451,123 @@ with NorMuon on, the control's early deficit against rank 32 is gone by
 step 2500. Whether SinkSOAP's lead is kept once the curvature is
 switched off is therefore open (runs 97–104).
 
-Update geometry (`runs/update_geometry_scratch.py`, log
-`runs/update_geometry_run.log`): from the momentum buffer and Gram EMAs
-of each of the 72 block matrices in the run 13 checkpoint at step 2750,
-in fp64, build the Muon update (exact polar factor), the SinkSOAP
-update, and the four-block rank-r update with the top-r Gram
-eigenvectors as its subspace. "Share of the way" is
-1 − ‖rank-r − SinkSOAP‖ / ‖Muon − SinkSOAP‖.
+Update geometry (`runs/update_geometry_scratch.py`; tables across
+states by `runs/update_geometry_table.py`): from the momentum and Gram
+EMAs of each of the 72 block matrices of a saved state, in fp64, build
+the Muon update (exact polar factor), the SinkSOAP update, and the
+four-block rank-r update with the top-r Gram eigenvectors as its
+subspace, all at the same norm and before the NorMuon step. The "share
+of the way" of an update X is 1 − ‖X − SinkSOAP‖ / ‖Muon − SinkSOAP‖.
+States: run 115 (SinkSOAP, 1 GPU, seed 0) at steps 12–1000, where the
+saved gradient gives the exact Nesterov momentum, and the run 13
+checkpoint at step 2750 (a different run; momentum buffer as the
+proxy). The three matrix types hold the same number of parameters, so
+"all" is their plain mean.
 
-| | MLP fc (3072×768) | MLP proj (768×3072) | attention (768×768) |
+| step | 12 | 50 | 125 | 250 | 500 | 1000 | 2750 |
+|---|---|---|---|---|---|---|---|
+| cosine SinkSOAP vs Muon: MLP fc (3072×768) | 0.77 | 0.83 | 0.88 | 0.92 | 0.93 | 0.93 | 0.93 |
+| MLP proj (768×3072) | 0.71 | 0.77 | 0.84 | 0.87 | 0.88 | 0.88 | 0.88 |
+| attention (768×768) | 0.77 | 0.68 | 0.72 | 0.78 | 0.79 | 0.80 | 0.81 |
+| share of the way, all matrices: rank 32 | 1% | 3% | 4% | 4% | 4% | 4% | 4% |
+| rank 256 | 17% | 27% | 29% | 28% | 28% | 27% | 27% |
+| rank 512 | 36% | 50% | 53% | 51% | 51% | 50% | 50% |
+| damping scale τ over the rms singular value, fc / proj / attention (see below) | 0.01 / 0.01 / 0.01 | 0.07 / 0.04 / 0.04 | 0.16 / 0.17 / 0.18 | 0.24 / 0.26 / 0.25 | 0.25 / 0.31 / 0.25 | 0.26 / 0.30 / 0.28 | 0.36 / 0.37 / 0.38 |
+
+When. The two updates differ most in the first 125 steps, and from
+step 250 on their relation does not change: every cosine is within
+0.03 of its value at step 2750, and the rank shares stay within 3
+points from step 50. Over the same stretch the lead over Muon grows
+from 40 steps (step 250) to 101 (step 1250) and then stops, with the
+lr still at 0.88 of its peak and the two updates differing as before.
+So the lead does not stop growing because the updates become alike.
+
+Rank. At every state from step 50 the rank shares are in line with
+the loss gains: 3–4% / 27–29% / 50–53% of the way at rank 32 / 256 /
+512, against 0% / 27% / 67% of the full-rank loss gain (Sec. 2.4). The leading
+eigenvectors are the right ones to take: with r eigenvectors drawn at
+random on each side (`runs/update_geometry_subset_scratch.py`, steps
+250 and 1000) the share falls to 1–2 / 12–13 / 34–35% on attention
+and 1 / 6–8 / 14–16% on MLP fc, and on MLP proj a random or a bottom-r
+set covers nothing (−12% to +1%). At step 12 the gap is wider still:
+on attention rank 512 covers 63% with the top set and 4% with a random
+one. But no small set holds the difference: the best 256 of 768
+directions cover a third of the way on attention and a quarter on the
+MLP matrices. Rank 32 does move the update (15–42% of its norm away
+from Muon), but not towards SinkSOAP.
+
+What the difference is made of. Write the momentum as U S Vᵀ, so that
+Muon is U Vᵀ, and let B = Uᵀ X V for the SinkSOAP update X. The squared
+difference splits exactly into three parts: Σ (B_ii − 1)², SinkSOAP
+taking steps of a different size along Muon's own directions; the
+off-diagonal of B, SinkSOAP mixing those directions; and the part of X
+outside the momentum's row and column space, which exists only on the
+3072-wide (hidden-neuron) side of the MLP matrices. Step 1000 of run
+115, with step 2750 of run 13 in brackets; the second block is the
+share of the way of updates a cheaper method could form
+(`runs/update_geometry_parts_scratch.py`):
+
+| | MLP fc | MLP proj | attention |
 |---|---|---|---|
-| cosine, SinkSOAP vs Muon | 0.93 | 0.88 | 0.81 |
-| rank 32, share of the way from Muon to SinkSOAP | 3% | 4% | 4% |
-| rank 256 | 24% | 24% | 33% |
-| rank 512 | 44% | 41% | 65% |
-| rank 768 | 57% | 53% | 100% |
-| SinkSOAP's step along the momentum's singular directions 1–256 / 257–512 / 513–768 (Muon = 1) | 1.07 / 0.96 / 0.77 | 1.00 / 0.92 / 0.73 | 1.25 / 0.85 / 0.31 |
+| ‖SinkSOAP − Muon‖ over the update norm | 0.38 [0.37] | 0.49 [0.49] | 0.64 [0.62] |
+| of its square: step sizes along Muon's directions | 17% [17%] | 14% [13%] | 51% [53%] |
+| mixing between Muon's directions | 40% [36%] | 23% [24%] | 49% [47%] |
+| outside the momentum's row/column space | 43% [47%] | 63% [63%] | 0 |
+| share of the way: rank 32 / 256 / 512, top eigenvectors | 4 / 25 / 44% | 5 / 24 / 40% | 5 / 33 / 65% |
+| the same ranks, random eigenvectors | 1 / 6 / 14% | −1 / −7 / −12% | 1 / 12 / 35% |
+| Muon with small singular directions damped, τ = 0.25 rms | 7% [6%] | 3% [3%] | 26% [28%] |
+| Muon with the best per-neuron rescaling of rows and columns (least-squares bound) | 6% [5%] | 8% [7%] | 6% [6%] |
+| SinkSOAP's directions with every singular value set to 1 | 28% [30%] | 44% [44%] | 9% [8%] |
+| the SinkSOAP balance in the neuron basis, no rotation | −96% [−72%] | −50% [−23%] | −39% [−27%] |
 
-Weighted by parameter count the share is 4% / 27% / 50% at rank 32 /
-256 / 512, against 0% / 27% / 67% of the full-rank loss gain (Sec.
-2.4). The difference between the Muon and SinkSOAP updates is spread
-over the whole spectrum, not held in the leading Gram eigendirections,
-and the loss gain follows how much of it a rank covers. Rank 32 does
-move the update (15–39% of its norm away from Muon), but not towards
-SinkSOAP. In the momentum's own singular basis SinkSOAP steps further
-than Muon on the larger singular directions and less on the smallest
-third. The momentum is not diagonal in the Gram eigenbasis even in the
-top block (4% of the top-32 block's energy on its diagonal).
+- The two matrix families differ. On attention half of the squared
+  difference is step size: Muon with damped small singular directions,
+  which needs no curvature memory, goes 26–28% of the way, and
+  SinkSOAP's own directions with flat singular values only 8–9%. On
+  the MLP matrices it is the reverse: step sizes are 13–17% of the
+  squared difference, flat singular values in SinkSOAP's directions go
+  28–44% of the way, and the largest part (43–63%) lies outside the
+  momentum's span on the hidden side, where Muon cannot move at all.
+  The split is stable from step 250 on.
+- The damping has a simple form. SinkSOAP's step along the momentum's
+  i-th singular direction follows c · s_i / sqrt(s_i² + τ²): a full
+  step on the large directions and a step in proportion to the singular
+  value on the small ones, where Muon takes a full step on every
+  direction. R² of this fit is 0.91–0.99 from step 125 on. At each
+  state the three families give nearly the same τ (first table), and
+  it grows over training from 0.01 of the rms singular value at step
+  12 to 0.25 at step 250 and 0.37 at step 2750. At steps 12 and 50
+  there is little damping to speak of, and a fixed τ = 0.25 moves Muon
+  away from SinkSOAP (−36% to −50% at step 12).
+- Early, the MLP difference is almost all direction: at step 12 flat
+  singular values in SinkSOAP's directions go 63–64% of the way on both
+  MLP matrices, against 24–44% from step 50 on.
+- It is not a per-neuron effect. The best diagonal rescaling of the
+  rows and columns of Muon's update, the kind of change the NorMuon
+  step makes, covers at most 11% of the way at any state (5–8% from
+  step 250 on). NorMuon and SinkSOAP overlap in final loss at full
+  rank (Sec. 2.4) without making similar changes to the update.
+- The rotation is what matters, not the balance alone: the same
+  Sinkhorn balance in the neuron basis is further from SinkSOAP than
+  Muon is, and on the square matrices SinkSOAP built in the momentum's
+  own singular basis is Muon (distance 0.003–0.014 of the norm, from
+  the eps floor on the smallest directions). There, all of SinkSOAP's
+  difference from Muon comes from the Gram eigenbasis not being the
+  momentum's singular basis.
 
-Limits: one late checkpoint from a SinkSOAP-trained model, taken after
-the leads have stopped growing; an exact rather than tracked subspace;
-the momentum buffer standing in for the Nesterov momentum. Run 115
-saves the same state at steps 12–1000.
+Limits. One run's states to step 1000 (seed 0, 1 GPU) and one
+checkpoint of another run. Distances between updates, not loss: which
+part carries the loss gain (step sizes or directions, attention or
+MLP) is untested. Exact eigenbases, not tracked ones, and the NorMuon
+step is left out. Muon is the exact polar factor, which NS12 does not
+reach in the first steps (its output is 1.5x short of the nominal norm
+on attention at step 12 and within 2% by step 150, Sec. 2.4), so the
+columns for steps 12–125 compare SinkSOAP with an idealized Muon.
+Damped polar updates, noise-aware polar updates and the polar factor
+of a Shampoo-whitened gradient exist as methods in recent work (found
+by search on 2026-11-25, not yet read: arXiv 2610.30280, 2602.03096,
+2603.09697); what is measured here is how much of a full-rank
+curvature method's update each kind of change accounts for.
 
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
@@ -638,12 +730,27 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   control have the same shape (Sec. 2.5). [untested] Whether the lead
   survives switching the curvature off (runs 97–104) and whether it
   grows with training length (runs 108–113).
-- [measured, one checkpoint] The rank-r update covers 4% / 27% / 50%
-  of the Muon-to-SinkSOAP difference at rank 32 / 256 / 512
-  (parameter-weighted, step 2750, exact subspace), against 0% / 27% /
-  67% of the full-rank loss gain. SinkSOAP and Muon updates from the
-  same momentum have cosine 0.93 / 0.88 / 0.81 (MLP fc / MLP proj /
-  attention).
+- [measured, descriptive: saved states of run 115 at steps 12–1000
+  and of run 13 at step 2750, exact subspaces] The rank-r update covers
+  3–4% / 27–29% / 50–53% of the Muon-to-SinkSOAP difference at rank
+  32 / 256 / 512 at every state from step 50, against 0% / 27% / 67%
+  of the full-rank loss gain. The top eigenvectors are the right
+  choice (r random eigenvectors cover 1–2 / 12–13 / 34–35% on attention
+  and nothing on MLP proj), but the best 256 of 768 directions cover
+  only a quarter to a third of the way.
+- [measured, descriptive, same states] The SinkSOAP and Muon updates
+  differ most in the first 125 steps (cosine 0.75–0.82 over all
+  matrices) and their relation is fixed from step 250 (0.86–0.87),
+  while the lead over Muon grows until step 1250.
+- [measured, descriptive, same states] On attention half of the
+  squared difference is step size along Muon's own directions; on the
+  MLP matrices 13–17%, with 43–63% outside the momentum's span on the
+  3072-wide side. SinkSOAP's step along the momentum's singular
+  directions follows s / sqrt(s² + τ²) (R² 0.91–0.99 from step 125),
+  with nearly the same τ on all three matrix families at each state
+  and τ rising from 0.01 to 0.37 of the rms singular value over
+  training. A per-neuron rescaling of Muon's update covers at most 11%
+  of the way. [untested] Which part carries the loss gain.
 - [measured, n=2] Rank 512 on the 768-wide side of the MLP matrices
   alone recovers 37% of the uniform-rank-512 gain at +3.6% step time;
   attention 13%, 3072-wide side 21%.
@@ -719,6 +826,12 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
   does one appear at rank 512?
+- Step sizes or directions: SinkSOAP differs from Muon by damping the
+  small singular directions (half of the difference on attention) and
+  by changing directions (most of it on the MLP matrices, Sec. 2.5).
+  Which carries the loss gain? Two arms would separate them: Muon with
+  SinkSOAP's damping and no curvature memory, and SinkSOAP's
+  directions with flat singular values.
 - Head start or sustained gain: every arm's lead over Muon stops
   growing near step 1250. Is it kept when the curvature is switched off
   (runs 97–102), is it regained when curvature is switched on late

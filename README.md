@@ -36,11 +36,22 @@ Headline findings (runs 1–96; caveats in `runs/analysis.md`):
   the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
   at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
   control show the same shape. Building the Muon, rank-r and SinkSOAP
-  updates from one saved state, the rank-r update covers 4% / 27% / 50%
-  of the Muon-to-SinkSOAP difference at rank 32 / 256 / 512, in line
-  with the loss gains: the difference is spread over the spectrum, not
-  held in the leading directions. Both are descriptive (existing runs,
-  one checkpoint); runs 97–115 test them.
+  updates from saved optimizer states (steps 12 to 2750): the two
+  updates differ most in the first 125 steps and their relation is
+  fixed from step 250 on, so the lead does not stop growing because the
+  updates become alike. The rank-r update covers 4% / 27% / 50% of the
+  Muon-to-SinkSOAP difference at rank 32 / 256 / 512 from step 50 on,
+  in line with the loss gains. The leading curvature directions are the
+  right ones to take (a random set of the same size covers at best
+  about half as much), but no small set holds the difference. What the
+  difference is depends on the matrix: on the attention matrices half
+  of it is step size (SinkSOAP damps the momentum's small singular
+  directions, which Muon raises to a full step); on the MLP matrices it
+  is mostly direction, on the 3072-wide side. A per-neuron rescaling of
+  Muon's update covers about a tenth of it at most. All of this is
+  descriptive: distances between updates built from one run's saved
+  states, not loss. Runs 97–113 test the timing; which part carries
+  the loss gain is untested.
 - Subspace upkeep can be made cheaper with little or no visible harm
   (QR refresh every 2/4/8 steps: 0 to +0.0023 final loss; Sinkhorn 5
   or 3 iterations: within noise; 1 iteration: +0.0024). The saving is
@@ -69,9 +80,11 @@ Headline findings (runs 1–96; caveats in `runs/analysis.md`):
   job outputs; smoke checks under `sbatch/smoke/`), per-run dirs.
   `parse_results.py` reads the 8-GPU logs into one table;
   `attribution_stats.py` and `rank_normuon_stats.py` print the
-  seed-paired statistics; `lead_over_training_scratch.py` and
-  `update_geometry_scratch.py` are the two descriptive analyses behind
-  runs 97–115.
+  seed-paired statistics; `lead_over_training_scratch.py` and the
+  `update_geometry_*` scripts are the descriptive analyses of
+  `analysis.md` Sec. 2.5 (`update_geometry_table.py` prints their
+  tables across saved states); `headstart_stats.py` applies the
+  pre-set rules to runs 97–113.
 - `profile/` — optimizer microbenchmarks (time / memory / noise floor).
 
 ## Upstreams (all public)
@@ -99,13 +112,14 @@ the 1-GPU rank sweep, amortized SinkSOAP (cold start fails, warm start
 recovers), SOAP recipes, Newton-Muon port (no-cross footnote), 150-step
 Muon warmup and square-matrix NorMuon (no effect), hyperparameter swap,
 QR-cadence and Sinkhorn-iteration sweeps.
-Queued (2026-11-25, runs 97–115): the rank-0 control without the
+Queued (2026-11-25, runs 97–113): the rank-0 control without the
 fixed-norm rescale (3 seeds); SinkSOAP switched off at step 250 / 500 /
 1250 and switched on at step 1250 (2 seeds each); Muon, the no-rescale
-control and SinkSOAP at 6500 steps (2 seeds each); two 1-GPU
-diagnostics (run 114 done, run 115 running). Decision rules were fixed
-before submission; the three smoke jobs passed and the held runs are
-released.
+control and SinkSOAP at 6500 steps (2 seeds each). Decision rules were
+fixed before submission; the three smoke jobs passed and the held runs
+are released. On the evening of 2026-11-25 all 17 were still waiting
+for a free 8-GPU node (scheduler estimate: Nov 27–28). The two 1-GPU
+diagnostics (runs 114, 115) are done.
 Open: the rank-0 code path starts slower than Muon and, with NorMuon
 off, finishes 0.004 behind it at the same lr/wd. The fixed-norm rescale
 is the cause: with it as the only switch the path is 0.14–0.17 worse in

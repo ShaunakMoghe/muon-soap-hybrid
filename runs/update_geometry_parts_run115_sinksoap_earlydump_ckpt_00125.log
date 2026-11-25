@@ -1,0 +1,82 @@
+ckpt runs/run115_sinksoap_earlydump/checkpoints/ckpt_00125.pt step=125 n_params=72
+  param  0 mlp.fc 3072x768    shrink_fit 0.075 (tau 0.18, R2 0.97) rows 0.032 cols 0.002 rowcol 0.034 [6s]
+  param 12 mlp.proj 768x3072  shrink_fit 0.044 (tau 0.10, R2 0.93) rows 0.001 cols 0.030 rowcol 0.031 [26s]
+  param 24 attn 768x768       shrink_fit 0.277 (tau 0.32, R2 0.99) rows 0.014 cols 0.003 rowcol 0.016 [48s]
+  param 36 attn 768x768       shrink_fit 0.192 (tau 0.18, R2 0.96) rows 0.037 cols 0.002 rowcol 0.039 [51s]
+  param 48 attn 768x768       shrink_fit 0.185 (tau 0.18, R2 0.96) rows 0.027 cols 0.002 rowcol 0.029 [55s]
+  param 60 attn 768x768       shrink_fit 0.208 (tau 0.22, R2 0.96) rows 0.017 cols 0.003 rowcol 0.019 [58s]
+
+== means over layers, by matrix type ==
+
+-- mlp.fc 3072x768 (n=12)
+   shrink0.1_way              mean    0.0647   min    0.0502   max    0.0736
+   shrink0.25_way             mean    0.0625   min    0.0142   max    0.0821
+   shrink0.5_way              mean   -0.0468   min   -0.1096   max   -0.0203
+   shrink1.0_way              mean   -0.2260   min   -0.2789   max   -0.1967
+   shrink_tau_fit             mean    0.1622   min    0.1241   max    0.1839
+   shrink_fit_r2              mean    0.9455   min    0.9264   max    0.9672
+   shrink_fit_way             mean    0.0807   min    0.0566   max    0.0941
+   rows_bound                 mean    0.0524   min    0.0491   max    0.0580
+   rows_way                   mean    0.0252   min    0.0216   max    0.0318
+   cols_bound                 mean    0.0322   min    0.0257   max    0.0339
+   cols_way                   mean    0.0032   min    0.0017   max    0.0050
+   rows_spread                mean    0.1224   min    0.1147   max    0.1367
+   cols_spread                mean    0.0403   min    0.0294   max    0.0510
+   rowcol_bound               mean    0.0554   min    0.0531   max    0.0597
+   rowcol_way                 mean    0.0285   min    0.0263   max    0.0339
+   neuron_sink_way            mean   -0.8812   min   -1.0837   max   -0.8243
+   neuron_sink_cos_sink       mean    0.5923   min    0.5709   max    0.6050
+   neuron_sink_cos_muon       mean    0.5714   min    0.5554   max    0.5834
+   flat_way                   mean    0.2400   min    0.2088   max    0.3006
+   flat_cos_sink              mean    0.9333   min    0.9276   max    0.9467
+   flat_cos_muon              mean    0.9460   min    0.9290   max    0.9566
+
+-- mlp.proj 768x3072 (n=12)
+   shrink0.1_way              mean    0.0455   min    0.0275   max    0.0532
+   shrink0.25_way             mean    0.0376   min   -0.0696   max    0.0787
+   shrink0.5_way              mean   -0.0409   min   -0.2083   max    0.0340
+   shrink1.0_way              mean   -0.1672   min   -0.3639   max   -0.0708
+   shrink_tau_fit             mean    0.1682   min    0.0715   max    0.2329
+   shrink_fit_r2              mean    0.9511   min    0.9287   max    0.9643
+   shrink_fit_way             mean    0.0609   min    0.0333   max    0.0792
+   rows_bound                 mean    0.0443   min    0.0423   max    0.0482
+   rows_way                   mean    0.0028   min    0.0009   max    0.0044
+   cols_bound                 mean    0.0653   min    0.0611   max    0.0731
+   cols_way                   mean    0.0268   min    0.0242   max    0.0300
+   rows_spread                mean    0.0451   min    0.0282   max    0.0565
+   cols_spread                mean    0.1614   min    0.1486   max    0.1869
+   rowcol_bound               mean    0.0679   min    0.0642   max    0.0741
+   rowcol_way                 mean    0.0298   min    0.0277   max    0.0312
+   neuron_sink_way            mean   -0.8133   min   -1.0613   max   -0.7182
+   neuron_sink_cos_sink       mean    0.4615   min    0.3474   max    0.5269
+   neuron_sink_cos_muon       mean    0.4719   min    0.3699   max    0.5284
+   flat_way                   mean    0.3501   min    0.3181   max    0.4043
+   flat_cos_sink              mean    0.9307   min    0.9217   max    0.9455
+   flat_cos_muon              mean    0.8975   min    0.8766   max    0.9075
+
+-- attn 768x768 (n=48)
+   shrink0.1_way              mean    0.1924   min    0.1719   max    0.2857
+   shrink0.25_way             mean    0.1980   min    0.1292   max    0.2760
+   shrink0.5_way              mean    0.1488   min    0.0528   max    0.2602
+   shrink1.0_way              mean    0.0582   min   -0.0861   max    0.1819
+   shrink_tau_fit             mean    0.1819   min    0.0837   max    0.3451
+   shrink_fit_r2              mean    0.9564   min    0.9203   max    0.9925
+   shrink_fit_way             mean    0.2109   min    0.1781   max    0.2860
+   rows_bound                 mean    0.0869   min    0.0616   max    0.1204
+   rows_way                   mean    0.0195   min    0.0017   max    0.0581
+   cols_bound                 mean    0.0763   min    0.0571   max    0.1057
+   cols_way                   mean    0.0061   min    0.0018   max    0.0359
+   rows_spread                mean    0.1598   min    0.0511   max    0.3037
+   cols_spread                mean    0.0862   min    0.0508   max    0.2480
+   rowcol_bound               mean    0.0915   min    0.0652   max    0.1223
+   rowcol_way                 mean    0.0254   min    0.0069   max    0.0600
+   neuron_sink_way            mean   -0.3328   min   -0.6977   max   -0.2242
+   neuron_sink_cos_sink       mean    0.5069   min    0.3513   max    0.6312
+   neuron_sink_cos_muon       mean    0.4318   min    0.3042   max    0.5354
+   flat_way                   mean    0.1145   min    0.0806   max    0.1364
+   flat_cos_sink              mean    0.7838   min    0.7473   max    0.8209
+   flat_cos_muon              mean    0.9133   min    0.8885   max    0.9544
+   own_basis_rel_to_muon      mean    0.0050   min    0.0000   max    0.0316
+   own_basis_dirs_off_1pct    mean    0.0023   min    0.0000   max    0.0065
+
+PARTS_GEOMETRY_OK 61s

@@ -66,3 +66,17 @@ details live here.
   users' pending jobs have excluded that node since 2026-11-10.
   Resubmitted 2026-11-13 with the node excluded and a GPU preflight
   in every 8-GPU batch script (`method_notes.md` §7).
+- runs 108, 109, 112, 113 attempt 1 (2026-11-27, jobs 16125558–61):
+  the 6500-step runs stopped at step 3800 with `StopIteration` in the
+  data loader. The loader reads each training shard once, a shard
+  feeds 190 steps of 524,288 tokens, and 20 shards were on disk
+  (enough for every 3250-step run, which use 18). A planning error:
+  the data supply was not checked when the doubled-length runs were
+  designed. Shards 21–35 were added the same day (sha256 checked
+  against the host's hash; shards 1–20 and their order are unchanged,
+  so earlier runs are unaffected), the 8-GPU batch scripts now check
+  the shard count before the run starts, and the four runs were
+  resubmitted as jobs 16236371–74. Logs of the first attempts are kept
+  as `stdout_attempt1_step3800.log`; their curves are valid to step
+  3750 and were seen before the reruns. Runs 110 and 111 had not
+  started.

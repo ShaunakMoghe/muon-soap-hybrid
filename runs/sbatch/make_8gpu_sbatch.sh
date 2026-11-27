@@ -7,6 +7,10 @@ N=$1; RUNDIR=$2; VARIANT=$3; STEPS=$4; DESC=$5; TIME=${6:-1:00:00}
 PROJ=/storage/project/ps-moereasoning-0/smoghe6
 [ -f "$PROJ/variants/$VARIANT" ] || { echo "missing variant $VARIANT"; exit 1; }
 grep -q "train_steps = $STEPS\b" "$PROJ/variants/$VARIANT" || { echo "$VARIANT is not a $STEPS-step script"; exit 1; }
+# One training shard (100M tokens) feeds 190 steps of 524,288 tokens. Runs 108, 109, 112 and
+# 113 (6500 steps) died at step 3800 on 2026-11-27 with 20 shards on disk.
+NEED=$(( (STEPS + 189) / 190 )); HAVE=$(ls "$PROJ"/modded-nanogpt-public/data/fineweb10B/fineweb_train_*.bin 2>/dev/null | wc -l)
+[ "$HAVE" -ge "$NEED" ] || { echo "only $HAVE training shards on disk; $STEPS steps need $NEED"; exit 1; }
 mkdir -p "$PROJ/runs/$RUNDIR"
 [ -e "$PROJ/runs/$RUNDIR/data" ] || ln -s ../../modded-nanogpt-public/data "$PROJ/runs/$RUNDIR/data"
 [ -f "$PROJ/runs/$RUNDIR/meta.txt" ] || printf 'run%s %s 8-GPU @ HEAD\nvariant: variants/%s\n8 GPUs, %s steps, ckpt OFF (world_size assert)\n' "$N" "$DESC" "$VARIANT" "$STEPS" > "$PROJ/runs/$RUNDIR/meta.txt"
@@ -60,6 +64,9 @@ if [ $? -eq 42 ]; then
     esac
     exit 1
 fi
+# Data supply: one training shard feeds 190 steps; the loader stops when the shards run out.
+NEED=$(( (@STEPS@ + 189) / 190 )); HAVE=$(ls $PROJ/modded-nanogpt-public/data/fineweb10B/fineweb_train_*.bin 2>/dev/null | wc -l)
+[ "$HAVE" -ge "$NEED" ] || { echo "DATA_SHORT have=$HAVE need=$NEED"; exit 1; }
 cd $PROJ/runs/@RUNDIR@ || exit 1
 APPTAINERENV_CKPT_EVERY=1000000 $PROJ/run_container.sh torchrun --standalone --nproc_per_node=8 $PROJ/variants/@VARIANT@ 1 > stdout.log 2>&1 || { echo RUN@N@_FAIL; tail -50 stdout.log; exit 1; }
 echo RUN@N@_8GPU_DONE

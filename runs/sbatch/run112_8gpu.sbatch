@@ -47,6 +47,9 @@ if [ $? -eq 42 ]; then
     esac
     exit 1
 fi
+# Data supply: one training shard feeds 190 steps; the loader stops when the shards run out.
+NEED=$(( (6500 + 189) / 190 )); HAVE=$(ls $PROJ/modded-nanogpt-public/data/fineweb10B/fineweb_train_*.bin 2>/dev/null | wc -l)
+[ "$HAVE" -ge "$NEED" ] || { echo "DATA_SHORT have=$HAVE need=$NEED"; exit 1; }
 cd $PROJ/runs/run112_sinksoap_6500_s0 || exit 1
 APPTAINERENV_CKPT_EVERY=1000000 $PROJ/run_container.sh torchrun --standalone --nproc_per_node=8 $PROJ/variants/train_gpt_sinksoap_6500_seed0.py 1 > stdout.log 2>&1 || { echo RUN112_FAIL; tail -50 stdout.log; exit 1; }
 echo RUN112_8GPU_DONE

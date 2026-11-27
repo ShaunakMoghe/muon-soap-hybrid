@@ -117,8 +117,10 @@ fixed-norm rescale (3 seeds); SinkSOAP switched off at step 250 / 500 /
 1250 and switched on at step 1250 (2 seeds each); Muon, the no-rescale
 control and SinkSOAP at 6500 steps (2 seeds each). Decision rules were
 fixed before submission; the three smoke jobs passed and the held runs
-are released. On the evening of 2026-11-25 all 17 were still waiting
-for a free 8-GPU node (scheduler estimate: Nov 27–28). The two 1-GPU
+are released. They started on 2026-11-27 after a two-day wait for a
+free 8-GPU node; no rule has been applied yet. Four 6500-step runs
+stopped at step 3800 when the training data ran out and were
+resubmitted with more data (`runs/RUNS.md`, incidents). The two 1-GPU
 diagnostics (runs 114, 115) are done.
 Open: the rank-0 code path starts slower than Muon and, with NorMuon
 off, finishes 0.004 behind it at the same lr/wd. The fixed-norm rescale

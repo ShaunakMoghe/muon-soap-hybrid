@@ -43,6 +43,18 @@ stubbed to identity) and asserts:
  11. Rescale probe: update and state bit-identical to cosmos_r0_norescale
      under both switch settings; the logged factor is nominal norm over
      actual NS12 norm.
+ 12. Every variant of the 2026-11-28 batch differs from its base script
+     only in the lines it is meant to change: the lr variants in the lr of
+     the block-matrix optimizer, sinksoap_on500 in the window constant.
+ 13. Lazy eigenbasis refresh (sinksoap_on500_lazy10 / lazy50): with
+     REFRESH_EVERY = 1 the optimizer class is bit-identical to
+     sinksoap_on500 for several windows; with REFRESH_EVERY = k it
+     reproduces, bit-for-bit, a reference written out from the base
+     SinkSOAP primitives that recomputes the eigenbases only on steps
+     FROM, FROM + k, ... and keeps updating the Gram EMAs in between; that
+     reference at k = 1 is the base SinkSOAP class bit-for-bit; the number
+     of eigendecompositions is 2 per matrix per refresh step; a lazy
+     refresh changes the trajectory (the checks are not vacuous).
 
 Usage (repo root, in the container, PYTHONPATH=repo):
     python research_stack/test_variant_math_cpu.py
@@ -598,6 +610,156 @@ def test_probe(ctl, probe):
           "factor = nominal / actual NS12 norm")
 
 
+# ---------------------------------------------------------------------------
+# 2026-11-28 batch: lr check, SinkSOAP from step 500, lazy eigenbasis refresh.
+# ---------------------------------------------------------------------------
+LR_OLD = ["lr=0.04, weight_decay=0.025)"]
+LAZY_REM = ["U = gram_eigenbasis(left_gram, eps=eps)", "V = gram_eigenbasis(right_gram, eps=eps)"]
+LAZY_ADD_SHA = "f09f243aa7bd07f0"       # added non-comment lines, REFRESH_EVERY constant excluded
+LAZY = (10, 50)
+
+
+def test_sources_1128():
+    """2026-11-28 batch: each new script = its base plus exactly the intended lines."""
+    n = 0
+    for base in ("cosmos_r0_norescale", "sinksoap"):
+        for tag, lr in (("lr028", "0.028"), ("lr056", "0.056")):
+            for s in (0, 1):
+                got = code_changes(f"{V}{base}_seed{s}.py", f"{V}{base}_{tag}_seed{s}.py")
+                assert got == (LR_OLD, [f"lr={lr}, weight_decay=0.025)"]), (base, tag, s, got)
+                n += 1
+    for s in (0, 1):
+        got = code_changes(f"{V}sinksoap_on1250_seed{s}.py", f"{V}sinksoap_on500_seed{s}.py")
+        assert got == (["CURVATURE_FROM, CURVATURE_UNTIL = 1250, 10**9"],
+                       ["CURVATURE_FROM, CURVATURE_UNTIL = 500, 10**9"]), (s, got)
+        n += 1
+        for k in LAZY:
+            rem, add = code_changes(f"{V}sinksoap_on500_seed{s}.py", f"{V}sinksoap_on500_lazy{k}_seed{s}.py")
+            const = f"REFRESH_EVERY = {k}"
+            assert add.count(const) == 1, (k, s)
+            rest = [x for x in add if x != const]
+            assert rem == LAZY_REM and sha(rest) == LAZY_ADD_SHA, (k, s, rem, sha(rest))
+            # the two eigendecompositions survive verbatim inside the refresh branch
+            assert all(x in add for x in rem), (k, s)
+            n += 1
+    print(f"sources (2026-11-28 batch): {n} new scripts differ from their base only in the intended lines")
+
+
+def test_lazy(sink, on500, lazy, k_file, ctl):
+    """Lazy refresh: eigenbases recomputed every REFRESH_EVERY steps of the window, reused in between."""
+    keys = ("CURVATURE_FROM", "CURVATURE_UNTIL", "GRAM_WARMUP")
+    keep = tuple(lazy[k] for k in keys) + (lazy["REFRESH_EVERY"],)
+    assert keep == (500, 10**9, 200, k_file), keep
+    assert tuple(on500[k] for k in keys) == (500, 10**9, 200)
+    assert ctl["RESCALE_TO_MUON_NORM"] is False
+    fa = ctl["cosmos_r0_update"]
+    shapes = [(96, 24), (48, 48), (24, 96)]
+    lr, wd, T = 0.04, 0.025, 11
+    gen = torch.Generator().manual_seed(33)
+    init = [0.1 * torch.randn(m, n, generator=gen) for m, n in shapes]
+    G = [[grads(m, n, 1, seed=200 * t + m)[0] for m, n in shapes] for t in range(T)]
+    state_keys = ("momentum", "left_gram", "right_gram", "second_momentum")
+
+    def reference(FROM, UNTIL, WARM, K):
+        """The base update written out step by step, with the eigenbases taken from the last refresh."""
+        ps = [w.clone() for w in init]
+        st = [dict(momentum=torch.zeros(m, n), left_gram=torch.zeros(m, m), right_gram=torch.zeros(n, n),
+                   second_momentum=torch.zeros(m, 1) if m >= n else torch.zeros(1, n)) for m, n in shapes]
+        cache, refreshes = [None] * len(shapes), 0
+        for t in range(T):
+            for i, (m, n) in enumerate(shapes):
+                g, s = G[t][i].clone(), st[i]
+                if FROM <= t < UNTIL:
+                    Gf = g.float()
+                    s["momentum"].lerp_(g, 1.0 - 0.95)
+                    M = g.float().lerp(s["momentum"].float(), 0.95)
+                    s["left_gram"].lerp_(Gf @ Gf.T, 1.0 - 0.95)
+                    s["right_gram"].lerp_(Gf.T @ Gf, 1.0 - 0.95)
+                    if (t - FROM) % K == 0:
+                        cache[i] = (sink["gram_eigenbasis"](s["left_gram"], eps=1e-8),
+                                    sink["gram_eigenbasis"](s["right_gram"], eps=1e-8))
+                        refreshes += 1
+                    U, Vb = cache[i]
+                    A = U.T @ M @ Vb
+                    A_bal = sink["sinkhorn_energy_balance_rect_no_scale"](A, steps=10, eps=1e-8).float()
+                    u = sink["scale_update_like_muon"](U @ A_bal @ Vb.T, eps=1e-8)
+                    if m != n:
+                        u = sink["normuon_postcondition_update"](u, second_momentum=s["second_momentum"],
+                                                                  beta=0.95, eps=1e-10)
+                    u = u.to(g.dtype)
+                else:
+                    if FROM - WARM <= t < FROM:
+                        s["left_gram"].lerp_(g @ g.T, 1.0 - 0.95)
+                        s["right_gram"].lerp_(g.T @ g, 1.0 - 0.95)
+                    u = fa(g.clone(), s["momentum"], s["second_momentum"])
+                ps[i].mul_(1.0 - lr * wd)
+                ps[i].add_(u, alpha=-lr)
+        return ps, st, refreshes
+
+    def through_class(ns):
+        params = [torch.nn.Parameter(w.clone()) for w in init]
+        opt = ns["SinkSOAP"](list(params), lr=lr, weight_decay=wd)
+        for t in range(T):
+            for p_, g in zip(params, G[t]):
+                p_.grad = g.clone()
+            opt.step()
+        return [p_.detach() for p_ in params], [opt.state[p_] for p_ in params]
+
+    def set_window(ns, FROM, UNTIL, WARM):
+        ns["CURVATURE_FROM"], ns["CURVATURE_UNTIL"], ns["GRAM_WARMUP"] = FROM, UNTIL, WARM
+
+    def same(a, b, what):
+        (pa, sa), (pb, sb) = a, b
+        for i in range(len(shapes)):
+            assert torch.equal(pa[i], pb[i]), (k_file, what, shapes[i])
+            for key in state_keys:
+                assert torch.equal(sa[i][key], sb[i][key]), (k_file, what, shapes[i], key)
+
+    # 1. REFRESH_EVERY = 1 is sinksoap_on500, whatever the window.
+    lazy["REFRESH_EVERY"] = 1
+    for FROM, UNTIL, WARM in ((0, 10**9, 200), (2, 10**9, 1), (0, 4, 200), (3, 7, 2)):
+        set_window(lazy, FROM, UNTIL, WARM)
+        set_window(on500, FROM, UNTIL, WARM)
+        same(through_class(lazy), through_class(on500), ("k=1", FROM, UNTIL, WARM))
+    # 2. The written-out reference at k = 1 is the base SinkSOAP class.
+    ref_ps, ref_st, _ = reference(0, 10**9, 200, 1)
+    same((ref_ps, ref_st), through_class(sink), "reference at k=1 vs base class")
+    # 3. REFRESH_EVERY = k: class = reference, and the eigendecompositions are counted.
+    calls, native = [], lazy["gram_eigenbasis"]
+
+    def counting(C, eps=1e-6):
+        calls.append(C.shape[0])
+        return native(C, eps=eps)
+
+    lazy["gram_eigenbasis"] = counting
+    cases = ((2, 10**9, 1, 3), (0, 10**9, 200, 4), (1, 8, 1, 2), (3, 10**9, 2, 50), (0, 10**9, 200, k_file))
+    for FROM, UNTIL, WARM, K in cases:
+        set_window(lazy, FROM, UNTIL, WARM)
+        lazy["REFRESH_EVERY"] = K
+        del calls[:]
+        got = through_class(lazy)
+        ref_ps, ref_st, refreshes = reference(FROM, UNTIL, WARM, K)
+        same(got, (ref_ps, ref_st), ("lazy", FROM, UNTIL, WARM, K))
+        steps = len([t for t in range(max(FROM, 0), min(UNTIL, T)) if (t - FROM) % K == 0])
+        assert refreshes == steps * len(shapes) and len(calls) == 2 * refreshes, (K, refreshes, steps, len(calls))
+        for i in range(len(shapes)):        # the cache holds the bases of the last refresh, nothing newer
+            assert ("U" in got[1][i]) == (steps > 0), (K, i)
+    lazy["gram_eigenbasis"] = native
+    # 4. Not vacuous: a lazy refresh moves the trajectory; so does leaving the window closed.
+    set_window(lazy, 2, 10**9, 1)
+    lazy["REFRESH_EVERY"] = 1
+    fresh = through_class(lazy)[0]
+    lazy["REFRESH_EVERY"] = 3
+    moved = max(rel(a, b) for a, b in zip(fresh, through_class(lazy)[0]))
+    assert moved > 1e-4, (k_file, moved)
+    set_window(lazy, *keep[:3])
+    set_window(on500, 500, 10**9, 200)
+    lazy["REFRESH_EVERY"] = keep[3]
+    print(f"lazy{k_file}: REFRESH_EVERY=1 = sinksoap_on500 class bit-for-bit (4 windows); class = written-out reference "
+          f"bit-for-bit for {len(cases)} (window, k) cases with 2 eigh per matrix per refresh step; "
+          f"k=3 moves weights by {moved:.2e}")
+
+
 def main():
     torch.set_num_threads(4)
     r32 = load(V + "cosmos_r32_seed0.py")
@@ -623,6 +785,10 @@ def main():
     for tag in WINDOWS:
         test_window(sink, load(V + f"sinksoap_{tag}_seed0.py"), ctl, tag)
     test_probe(ctl, load(V + "cosmos_r0_rescaleprobe_seed0.py"))
+    test_sources_1128()
+    on500 = load(V + "sinksoap_on500_seed0.py")
+    for k in LAZY:
+        test_lazy(sink, on500, load(V + f"sinksoap_on500_lazy{k}_seed0.py"), k, ctl)
     print("VARIANT_MATH_OK")
 
 

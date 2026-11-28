@@ -39,4 +39,7 @@ window off500: outside-window step = cosmos_r0_norescale bit-for-bit; class = re
 window off1250: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit for 4 windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by 2.01e-01
 window on1250: outside-window step = cosmos_r0_norescale bit-for-bit; class = reference bit-for-bit for 4 windows; always-on = base SinkSOAP class; hand-off at step 3 moves weights by 2.01e-01
 rescale probe: update and state bit-identical to cosmos_r0_norescale under both settings; factor = nominal / actual NS12 norm
+sources (2026-11-28 batch): 14 new scripts differ from their base only in the intended lines
+lazy10: REFRESH_EVERY=1 = sinksoap_on500 class bit-for-bit (4 windows); class = written-out reference bit-for-bit for 5 (window, k) cases with 2 eigh per matrix per refresh step; k=3 moves weights by 2.00e-01
+lazy50: REFRESH_EVERY=1 = sinksoap_on500 class bit-for-bit (4 windows); class = written-out reference bit-for-bit for 5 (window, k) cases with 2 eigh per matrix per refresh step; k=3 moves weights by 2.00e-01
 VARIANT_MATH_OK

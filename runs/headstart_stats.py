@@ -219,3 +219,81 @@ if d2 is not None and have(S2) is None:
         if base is not None:
             LS = tuple(t for t in LT if t <= 3250)
             print("  3250 steps: gap    " + " ".join(f"{mean([y['vals'][t] - x['vals'][t] for x, y in zip(s, d)]):+7.4f}" for t in LS))
+
+# ---------------------------------------------------------------------------
+# Added 2026-11-28, after runs 108, 109, 112, 113 had finished. Descriptive:
+# nothing below was fixed in advance, and no verdict above depends on it.
+# ---------------------------------------------------------------------------
+long_, short, m2, m1 = have(S2, D2), have(S[:2], D[:2]), have(M2), have(MUON[:2])
+if long_ is not None and short is not None:
+    s2, dl, s1, ds = long_[:2], long_[2:], short[:2], short[2:]
+    e2, e1 = end_lead(s2, dl), end_lead(s1, ds)
+    print("\n== added after the runs: R7 in detail, SinkSOAP over D, seeds 0/1 ==")
+    print(f"  rho per seed {e2[0] / e1[0]:.2f} {e2[1] / e1[1]:.2f}   ratio of seed means {mean(e2) / mean(e1):.3f}"
+          f"   end lead as a share of the run: {100 * mean(e1) / 3250:.2f}% -> {100 * mean(e2) / 6500:.2f}%")
+
+    def grid_lead(arms, refs):
+        """End lead on the 125-step checkpoints only. The last tenth of a run is validated every
+        25 steps, so the pre-set window gives 0.90-0.95 T most of the weight."""
+        out = []
+        for a, r in zip(arms, refs):
+            T = a["steps"]
+            out.append(mean([lead(a, r, t) for t in sorted(a["vals"]) if 0.85 * T <= t <= 0.95 * T and t % 125 == 0]))
+        return out
+
+    g2, g1 = grid_lead(s2, dl), grid_lead(s1, ds)
+    print(f"  on the 125-step checkpoints only: end lead 6500: {g2[0]:.0f} {g2[1]:.0f}   3250: {g1[0]:.0f} {g1[1]:.0f}"
+          f"   rho {mean(g2) / mean(g1):.2f}   t90 6500: {t90(s2, dl, mean(g2))}   3250: {t90(s1, ds, mean(g1))}")
+    print("  the 3250-step lead around its t90 (0.9 x end lead = " + f"{0.9 * mean(e1):.1f}): "
+          + " ".join(f"{t}:{mean([lead(a, r, t) for a, r in zip(s1, ds)]):.1f}" for t in (1250, 1500, 1625, 1750, 2000, 2125, 2250)))
+    WIN = ((250, 500), (625, 875), (1000, 1875), (2000, 2750), (2875, 3250), (3375, 4750), (4875, 5750), (5875, 6250))
+    print("  mean over the 125-step checkpoints of a window: loss gap D - SinkSOAP (seed 0, seed 1, mean) and lead in steps")
+    print("  (lead: checkpoints up to 0.95 T only; the cooldown starts at step 1950 / 975)")
+    print("  steps         6500-step runs                      3250-step runs")
+    for lo, hi in WIN:
+        cells = []
+        for arms, refs in ((s2, dl), (s1, ds)):
+            T = arms[0]["steps"]
+            cps = [t for t in range(lo, hi + 1, 125) if t <= T]
+            if not cps:
+                cells.append("")
+                continue
+            gaps = [mean([r["vals"][t] - a["vals"][t] for t in cps]) for a, r in zip(arms, refs)]
+            ls = [lead(a, r, t) for t in cps if t <= 0.95 * T for a, r in zip(arms, refs)]
+            ls = [l for l in ls if l is not None]
+            cells.append(f"{gaps[0]:+.4f} {gaps[1]:+.4f} {mean(gaps):+.4f}  " + (f"{mean(ls):4.0f}" if ls else "   -"))
+        print(f"  {lo:>4}-{hi:<6}  " + "       ".join(cells))
+    print("  final         " + "       ".join(
+        " ".join(f"{r['final'] - a['final']:+.4f}" for a, r in zip(arms, refs)) + f" {mean([r['final'] - a['final'] for a, r in zip(arms, refs)]):+.4f}     -"
+        for arms, refs in ((s2, dl), (s1, ds))))
+    if m2 is not None and m1 is not None:
+        print("  final val loss differences, seeds 0/1 (Muon at its own lr/wd):")
+        print("                       3250 steps                          6500 steps")
+        for label, (a1, b1), (a2, b2) in (("Muon - D", (m1, ds), (m2, dl)), ("D - SinkSOAP", (ds, s1), (dl, s2)),
+                                          ("Muon - SinkSOAP", (m1, s1), (m2, s2))):
+            x1 = [p["final"] - q["final"] for p, q in zip(a1, b1)]
+            x2 = [p["final"] - q["final"] for p, q in zip(a2, b2)]
+            print(f"    {label:<16} {fmt(x1)}  mean {mean(x1):+.5f}     {fmt(x2)}  mean {mean(x2):+.5f}")
+        for label, a1, a2 in (("D", ds, dl), ("SinkSOAP", s1, s2)):
+            x1, x2 = end_lead(a1, m1), end_lead(a2, m2)
+            print(f"    end lead over Muon, {label:<9} 3250: {x1[0]:.0f} {x1[1]:.0f}   6500: {x2[0]:.0f} {x2[1]:.0f}"
+                  f"   ratio of seed means {mean(x2) / mean(x1):.2f}")
+        mean_f = lambda g: mean([r["final"] for r in g])
+        print(f"    mean final, seeds 0/1: Muon {mean_f(m1):.4f} -> {mean_f(m2):.4f}   D {mean_f(ds):.4f} -> {mean_f(dl):.4f}"
+              f"   SinkSOAP {mean_f(s1):.4f} -> {mean_f(s2):.4f}")
+
+    print("\n== added after the runs: how well a run repeats (val loss, same script and seed) ==")
+    print("  first attempts (stopped at step 3800) against the reruns, max |difference| at steps 125-875 / 1000-3750:")
+    for n, name in ((108, "run108_muon_6500_s0"), (109, "run109_muon_6500_s1"), (112, "run112_sinksoap_6500_s0"), (113, "run113_sinksoap_6500_s1")):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name, "stdout_attempt1_step3800.log")
+        r = get(n)
+        if r is None or not os.path.exists(path):
+            continue
+        a = {int(m[1]): float(m[3]) for m in VALRE.finditer(open(path, errors="replace").read())}
+        dif = {t: abs(r["vals"][t] - a[t]) for t in a if t in r["vals"] and t > 0}
+        late = [v for t, v in dif.items() if t >= 1000]
+        print(f"    run{n}: {max(v for t, v in dif.items() if t < 1000):.4f} / {max(late):.4f}   (rms from step 1000: {(sum(v * v for v in late) / len(late)) ** 0.5:.4f})")
+    print("  3250-step against 6500-step run of the same arm and seed, same lr up to step 975: max |difference| at steps 125-875:")
+    pairs = (("Muon", MUON[:2], M2), ("D", D[:2], D2), ("SinkSOAP", S[:2], S2))
+    print("    " + "   ".join(f"{label} " + " ".join(f"{max(abs(get(q)['vals'][t] - get(p)['vals'][t]) for t in range(125, 876, 125)):.4f}"
+                                                   for p, q in zip(sh, lg)) for label, sh, lg in pairs if have(sh, lg) is not None))

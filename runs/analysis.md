@@ -4,7 +4,7 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-28 (runs 1–107, 110, 111, 114, 115; runs 108, 109, 112, 113 queued).
+and provenance: `method_notes.md`. Last updated 2026-11-28 (runs 1–115).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -29,6 +29,12 @@ seeds). With SinkSOAP switched off at step 250 or 500 the run ends
 level with the control; switched off at step 1250 it keeps 36% of the
 gain, and switched on at step 1250 it reaches 68%. From step 1000 on,
 SinkSOAP sits a near-constant 0.007–0.010 in loss below the control.
+
+The gain does not scale with the length of the run (Sec. 2.7; pre-set
+rule, 2 seeds). At 6500 steps SinkSOAP's lead over the control is 75
+steps against 57 at 3250 steps, 1.30 times for twice the steps, and
+the loss gap at the end is smaller, 0.0052 against 0.0070. The
+control's own gain over Muon grows instead, from 0.0034 to 0.0046.
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -630,7 +636,7 @@ by search on 2026-11-25, not yet read: arXiv 2610.30280, 2602.03096,
 2603.09697); what is measured here is how much of a full-rank
 curvature method's update each kind of change accounts for.
 
-### 2.6 Is the gain a head start? Curvature switched off and on (runs 97–107, 110–111)
+### 2.6 Is the gain a head start? Curvature switched off and on (runs 97–107)
 
 Seeds 0/1, 8 GPUs, 3250 steps, lr .04 / wd .025. Rules R5 and R6 were
 fixed before submission (`runs/predictions.md`), and
@@ -716,24 +722,118 @@ start differ by up to 0.017 at step 125 (4.559–4.575), so the bands
 were tighter than run-to-run noise at the first checkpoint; the code
 before the switch is bit-identical to the parent's in the CPU check.
 
-Twice the steps (rule R7, pending). The control at 6500 steps ends at
-3.18978 / 3.18931 (runs 110/111). The SinkSOAP and Muon runs at 6500
-steps stopped at step 3800 for lack of data (`RUNS.md`, incidents) and
-are queued again. Their first attempts are valid to step 3750 and
-were seen before the reruns. In them SinkSOAP's lead over the control
-is 87 / 86 / 89 / 108 steps at steps 1250 / 2500 / 3000 / 3750,
-against about 50 from step 1250 on in the 3250-step runs (seeds 0/1),
-and the loss gap is the same under both schedules from step 1000 on
-(0.006–0.011 against 0.007–0.010). The control's own lead over Muon
-at Muon's lr/wd grows more with the longer schedule: 277 steps at its
-halfway point, against 99 at step 1500 of the 3250-step runs. The rule
-needs the complete runs.
-
 Limits. Two seeds per window arm; one switch point for switching on;
 one lr and one schedule shape. A switch changes the update rule under
 running momentum and NorMuon buffers, so a transient of its own cannot
 be excluded: the run switched off at step 250 is 0.002–0.003 behind
 the control for about a thousand steps afterwards.
+
+### 2.7 Twice the steps (runs 108–113)
+
+Seeds 0/1, 8 GPUs, 6500 steps: Muon at its own lr/wd, the control
+without the rescale, and SinkSOAP, each at the lr/wd of its 3250-step
+runs. The schedule keeps its shape, so the lr is flat to step 1950
+instead of 975, and the two schedules are the same procedure up to
+step 975. Rule R7 was fixed with R4–R6 before submission. The Muon and
+SinkSOAP runs first stopped at step 3800 for lack of data (`RUNS.md`,
+incidents), and those partial curves were seen before the reruns
+reported here.
+
+| final val loss, seed 0 / 1 | 3250 steps | 6500 steps |
+|---|---|---|
+| Muon, own lr/wd | 3.27790 / 3.27978 | 3.19406 / 3.19431 |
+| control | 3.27481 / 3.27605 | 3.18978 / 3.18931 |
+| SinkSOAP | 3.26705 / 3.26982 | 3.18363 / 3.18503 |
+| control − SinkSOAP | 0.00776 / 0.00623 | 0.00615 / 0.00428 |
+| Muon − control | 0.00309 / 0.00373 | 0.00428 / 0.00500 |
+| Muon − SinkSOAP | 0.01085 / 0.00996 | 0.01043 / 0.00928 |
+
+The rule. End lead: SinkSOAP's lead over the control in steps, averaged
+over the checkpoints between 0.85 T and 0.95 T. rho = end lead at 6500
+steps over end lead at 3250 steps: "fixed head start" if rho ≤ 1.3,
+"sustained" if rho ≥ 1.7, else in between. t90: the first checkpoint
+where the seed-mean lead reaches 90% of the end lead; "time-locked" if
+t90 at 6500 steps over t90 at 3250 steps is ≤ 1.25, "phase-locked" if
+it is ≥ 1.6.
+
+| | 3250 steps | 6500 steps | ratio | pre-set verdict |
+|---|---|---|---|---|
+| end lead in steps, seed 0 / 1 | 63 / 51 | 88 / 61 | rho 1.30 | in between |
+| t90, step | 2250 | 1250 | 0.56 | time-locked |
+
+Control − SinkSOAP in val loss, mean over the 125-step checkpoints of
+each window (seeds 0/1), and the lead in steps over the same
+checkpoints (up to 0.95 T; later ones lie past the end of the
+control's curve):
+
+| steps | 250–500 | 625–875 | 1000–1875 | 2000–2750 | 2875–3250 | 3375–4750 | 4875–5750 | 5875–6250 | final |
+|---|---|---|---|---|---|---|---|---|---|
+| loss gap, 3250-step runs | 0.0222 | 0.0127 | 0.0085 | 0.0073 | 0.0072 | | | | 0.0070 |
+| loss gap, 6500-step runs | 0.0182 | 0.0119 | 0.0092 | 0.0074 | 0.0068 | 0.0064 | 0.0060 | 0.0057 | 0.0052 |
+| lead in steps, 3250-step runs | 26 | 42 | 45 | 51 | 51 | | | | |
+| lead in steps, 6500-step runs | 20 | 39 | 89 | 90 | 91 | 93 | 79 | 71 | |
+
+- The lead does not scale with the length of the run. Twice the steps
+  give 1.30 times the lead in steps (1.39 and 1.19 at the two seeds).
+  Unrounded, rho is 1.304, so the verdict is "in between" by 0.004:
+  the outcome sits on the edge of "fixed head start". As a share of
+  the run the lead falls from 1.8% to 1.1%.
+- In loss the gain is smaller after the longer run: 0.0052 against
+  0.0070, lower at both seeds (by 0.0016 and 0.0020). The seed-to-seed
+  sd of this gap is 0.0008 (three seeds, 3250 steps), so with two seeds
+  the drop is suggestive, not settled.
+- Up to about step 3000 the loss gap is the same under both schedules
+  at the same step, although the learning rates differ by then: at
+  step 2750 the lr is at 82% of its peak under the long schedule and
+  at 22% under the short one. Under the long schedule the gap then
+  drifts down through the rest of the cooldown, from 0.0074 to 0.0052;
+  under the short one it is flat through the cooldown (0.0073 to
+  0.0070). The current lr alone does not set the size of the gap.
+- The lead in steps is larger under the long schedule because its
+  loss curve is flatter: over steps 2000–3250 the same 0.007 gap is
+  about 50 steps of the short schedule and about 90 of the long one.
+- Against Muon the control behaves differently. Its gain over Muon
+  (the NorMuon step and its lr/wd) grows with the longer run: 0.0034
+  to 0.0046 in loss, up by 0.0012 and 0.0013 at the two seeds, and 44
+  to 101 steps in end lead, 2.3 times for twice the steps. SinkSOAP's
+  gain over Muon is the same in loss (0.0104 and 0.0099) and 1.7 times
+  in steps (100 to 170). So the cheap part of SinkSOAP's gain over
+  Muon grows with the run and the full-rank part does not: the
+  control accounts for a third of that gain at 3250 steps and nearly
+  half at 6500. No rule was set for these two comparisons.
+- "Time-locked" says less than it seems. The two schedules are the
+  same procedure up to step 975, so a lead that is in place by about
+  step 1250 under both has to come out time-locked; what the verdict
+  rules out is a build-up that stretches with the schedule. The t90
+  values themselves are fragile. In the 3250-step runs the lead
+  hovers between 41 and 54 steps from step 1250 to step 3000, around
+  the 90% line (51.4), and first crosses it at step 2250. The line is
+  that high because the pre-set window takes most of its checkpoints
+  from the last tenth of the run, which is validated every 25 steps
+  and where the control's curve flattens and the lead in steps rises.
+  On the 125-step checkpoints alone the end leads are 56 / 46 and
+  86 / 58, rho is 1.41 and t90 is step 1250 under both schedules: the
+  same two verdicts.
+
+Cost (node 020-2-0). Train time at 6500 steps: Muon 2602–2604 s, the
+control 2605–2609 s, SinkSOAP 4216–4219 s (+62%). For scale, twice
+the steps lower each arm's final loss by 0.084–0.086.
+
+Repeatability. The first attempts and the reruns are the same script
+and seed. Their val losses differ by up to 0.007–0.009 before step
+1000 and by up to 0.003–0.004 from step 1000 to 3750 (rms 0.0015). A
+gap between two arms at a single mid-run checkpoint is therefore good
+to about ±0.002 per seed, which is why the statements above use
+window means and finals. A 3250-step and a 6500-step run of the same
+arm and seed agree to within 0.013 over steps 125–875, where they are
+the same procedure.
+
+Limits. Two seeds and one doubling. Every arm keeps the lr/wd of its
+3250-step runs; none was retuned for the longer schedule. The control
+and Muon differ in lr/wd as well as in the NorMuon step, and Muon at
+the control's lr/wd was not run at 6500 steps. The reruns were not
+blind (the first attempts had been seen to step 3750); the rule and
+its thresholds were not changed.
 
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
@@ -913,8 +1013,18 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   36% (partial), switched on at step 1250 with 68% (late gain); the
   last two add to 1.04. One checkpoint of one arm fell outside each of
   the two sanity bands set in advance, within run-to-run noise (Sec.
-  2.6). [pending] Whether the lead grows with training length (rule
-  R7; runs 108, 109, 112, 113 queued again).
+  2.6).
+- [measured, pre-set rule, 2 seeds] The SinkSOAP gain does not scale
+  with the length of the run. End lead over the control: 57 steps at
+  3250 steps, 75 at 6500; rho = 1.30 (1.304; 1.39 / 1.19 per seed),
+  verdict "in between", 0.004 over the bar for "fixed head start".
+  The build-up is time-locked: the lead is in place by about step
+  1250 under both schedules, which share their first 975 steps.
+  [measured, descriptive, 2 seeds] Final loss gap to the control
+  0.0070 → 0.0052, lower at both seeds; the control's gain over Muon
+  at its own lr/wd 0.0034 → 0.0046; SinkSOAP's over Muon 0.0104 →
+  0.0099. [untested] Whether this holds with each arm's lr/wd retuned
+  for 6500 steps (Sec. 2.7).
 - [measured, descriptive: saved states of run 115 at steps 12–1000
   and of run 13 at step 2750, exact subspaces] The rank-r update covers
   3–4% / 27–29% / 50–53% of the Muon-to-SinkSOAP difference at rank
@@ -1017,9 +1127,13 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   Which carries the loss gain? Two arms would separate them: Muon with
   SinkSOAP's damping and no curvature memory, and SinkSOAP's
   directions with flat singular values.
-- Training length: the gain is not a head start (Sec. 2.6). Does the
-  loss offset stay near 0.007 at 6500 steps, and what does that make
-  the lead in steps (rule R7; runs 108, 109, 112, 113 queued again)?
+- Training length: at 6500 steps the full-rank gain is smaller in
+  loss (0.0052 against 0.0070, 2 seeds) and the control's gain over
+  Muon larger (Sec. 2.7). Is that the optimizers or the lr/wd, which
+  no arm had retuned for the longer schedule? What sets the size of
+  the gap, given that the current lr alone does not? More seeds at
+  6500 steps, an lr check at both lengths and a second doubling would
+  say.
 - Which steps pay: SinkSOAP's first 500 steps leave nothing at the
   end, and its last 2000 steps earn 68% of the gain. Does SinkSOAP
   from step 500 keep all of it? Why is early curvature forgotten:

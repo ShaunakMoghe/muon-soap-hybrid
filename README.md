@@ -6,7 +6,7 @@ Muon-family vs SOAP-family optimizers on modded-NanoGPT Track 3 (124M
 parameters, 3250 steps) to find out, and to identify concrete hybrid
 ingredients.
 
-Headline findings (runs 1–107, 110, 111, 114, 115; caveats in `runs/analysis.md`):
+Headline findings (runs 1–115; caveats in `runs/analysis.md`):
 
 - The COSMOS track-3 variant beats Muon by a small, well-resolved
   margin: 0.0026 lower final loss and 25–50 fewer steps to 3.28 on all
@@ -41,6 +41,17 @@ Headline findings (runs 1–107, 110, 111, 114, 115; caveats in `runs/analysis.m
   two add up to the whole. From step 1000 on SinkSOAP sits a
   near-constant 0.007–0.010 in loss below the control. Switching it on
   late does not make it cheaper per unit of gain.
+- The full-rank gain does not scale with the length of the run
+  (pre-set rule, 2 seeds). At 6500 steps SinkSOAP's lead over the
+  control is 75 steps against 57 at 3250 steps: 1.30 times for twice
+  the steps, a smaller share of the run (1.1% against 1.8%). The
+  pre-set verdict is "in between", 0.004 over the bar for "fixed head
+  start" (1.3; "sustained" needed 1.7). The loss gap at the end is
+  0.0052 against 0.0070, lower at both seeds. The control's gain over
+  Muon grows instead, from 0.0034 to 0.0046, so SinkSOAP's gain over
+  Muon is the same at both lengths (0.010), with more of it coming
+  from the cheap part: the NorMuon step and the lr/wd. No arm's lr/wd
+  was retuned for the longer schedule.
 - Every arm's lead over Muon is built early. Measured in steps along
   the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
   at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
@@ -120,20 +131,22 @@ the 1-GPU rank sweep, amortized SinkSOAP (cold start fails, warm start
 recovers), SOAP recipes, Newton-Muon port (no-cross footnote), 150-step
 Muon warmup and square-matrix NorMuon (no effect), hyperparameter swap,
 QR-cadence and Sinkhorn-iteration sweeps.
-Measured since (runs 97–107, 110, 111, 2026-11-27, rules fixed before
+Measured since (runs 97–113, 2026-11-27 and 11-28, rules fixed before
 submission): the rank-0 control without the fixed-norm rescale (3
 seeds; the rescale does not change its final loss); SinkSOAP switched
 off at step 250 / 500 / 1250 and switched on at step 1250 (2 seeds
-each; findings above); the control at 6500 steps (2 seeds). Two 1-GPU
-diagnostics (runs 114, 115).
-Queued: Muon and SinkSOAP at 6500 steps (runs 108, 109, 112, 113).
-Their first attempts stopped at step 3800 when the training data ran
-out (`runs/RUNS.md`, incidents); they decide whether SinkSOAP's lead
-grows with training length.
-Open: what the fixed-norm rescale costs the higher-rank arms, which
-share it; which steps of training the curvature pays for, and why the
-early part is forgotten; whether the step-size part or the direction
-part of the SinkSOAP update carries its gain. Per-cell lr tuning for the
-NorMuon-off cells; unequal ranks on the two sides of the MLP matrices;
-the rank-0 control at 6 Newton-Schulz iterations; a larger model (on
-hold until the 124M picture is settled).
+each; findings above); Muon, the control and SinkSOAP at 6500 steps (2
+seeds each). The Muon and SinkSOAP runs at 6500 steps are reruns:
+their first attempts stopped at step 3800 when the training data ran
+out (`runs/RUNS.md`, incidents). Two 1-GPU diagnostics (runs 114,
+115). Nothing is queued.
+Open: every arm runs at one lr/wd, so whether the full-rank gain, and
+its shrinking at 6500 steps, survive tuning the lr of the control and
+of SinkSOAP is untested. What the fixed-norm rescale costs the
+higher-rank arms, which share it; which steps of training the
+curvature pays for, and why the early part is forgotten; whether the
+step-size part or the direction part of the SinkSOAP update carries
+its gain. Per-cell lr tuning for the NorMuon-off cells; unequal ranks
+on the two sides of the MLP matrices; the rank-0 control at 6
+Newton-Schulz iterations; a larger model (on hold until the 124M
+picture is settled).

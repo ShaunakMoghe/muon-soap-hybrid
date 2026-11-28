@@ -4,7 +4,7 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-28 (runs 1–115).
+and provenance: `method_notes.md`. Last updated 2026-11-28 (runs 1–115; runs 116–129 queued).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the

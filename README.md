@@ -103,7 +103,8 @@ Headline findings (runs 1–115; caveats in `runs/analysis.md`):
   `update_geometry_*` scripts are the descriptive analyses of
   `analysis.md` Sec. 2.5 (`update_geometry_table.py` prints their
   tables across saved states); `headstart_stats.py` applies the
-  pre-set rules to runs 97–113.
+  pre-set rules to runs 97–113 and `lr_lazy_stats.py` those of runs
+  116–129.
 - `profile/` — optimizer microbenchmarks (time / memory / noise floor).
 
 ## Upstreams (all public)
@@ -139,7 +140,12 @@ each; findings above); Muon, the control and SinkSOAP at 6500 steps (2
 seeds each). The Muon and SinkSOAP runs at 6500 steps are reruns:
 their first attempts stopped at step 3800 when the training data ran
 out (`runs/RUNS.md`, incidents). Two 1-GPU diagnostics (runs 114,
-115). Nothing is queued.
+115).
+Queued (runs 116–129, submitted 2026-11-28, rules fixed before
+submission): the control and SinkSOAP at lr 0.028 and 0.056 (0.04 in
+every run so far), which is the lr check named under Open; and
+SinkSOAP started at step 500, with its eigenbases refreshed every
+step, every 10 steps and every 50 steps.
 Open: every arm runs at one lr/wd, so whether the full-rank gain, and
 its shrinking at 6500 steps, survive tuning the lr of the control and
 of SinkSOAP is untested. What the fixed-norm rescale costs the

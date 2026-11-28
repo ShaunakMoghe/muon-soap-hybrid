@@ -4,7 +4,7 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-25 (runs 1–96, 114, 115; runs 97–113 queued).
+and provenance: `method_notes.md`. Last updated 2026-11-28 (runs 1–107, 110, 111, 114, 115; runs 108, 109, 112, 113 queued).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -15,13 +15,20 @@ slower than Muon; the claim is a step-count edge at ~cost parity.
 At rank 32 the variant's edge over Muon is real (five paired seeds)
 and comes from the NorMuon update: with the subspace removed, the
 final loss is unchanged within noise (Sec. 2.1). Higher ranks do add
-to it: rank 256, rank 512 and full-rank SinkSOAP all beat the rank-0
-control, and the gain grows with rank, but at this scale each costs
-more step time than it saves. NorMuon adds about 0.004–0.005 at ranks
-0 to 512 and 0.001 on top of full-rank SinkSOAP, so the two overlap at
-full rank; below it the overlap is not established. The rank-0 code
-path starts slower than Muon, which changes how the rank-0 cells are
-read (Sec. 2.4).
+to it: rank 512 and full-rank SinkSOAP beat the control by 0.0044 and
+0.0070 (rank 256 by 0.0013 to 0.0021, depending on the control), and
+the gain grows with rank, but at this scale each costs more step time
+than it saves. NorMuon adds about 0.005 at ranks 0 and 32, 0.0034 to
+0.0038 at rank 512 and 0.001 on top of full-rank SinkSOAP, so the two
+overlap at full rank. The original rank-0 control starts slower than
+Muon because of its fixed-norm rescale; without the rescale it ends
+within 0.001 of where it did (Sec. 2.4).
+
+The full-rank gain is not a head start (Sec. 2.6; pre-set rules, 2
+seeds). With SinkSOAP switched off at step 250 or 500 the run ends
+level with the control; switched off at step 1250 it keeps 36% of the
+gain, and switched on at step 1250 it reaches 68%. From step 1000 on,
+SinkSOAP sits a near-constant 0.007–0.010 in loss below the control.
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -234,7 +241,7 @@ control at 6 iterations separates these, and a full-length
 spectral-norm run gives the missing final-loss comparison. Neither has
 been run.
 
-### 2.4 Rank against the control, and NorMuon switched off (runs 70–96)
+### 2.4 Rank against the control, and NorMuon switched off (runs 70–96, 105–107)
 
 Seeds 0–2, 8 GPUs, 3250 steps. Every cell runs at lr .04 / wd .025,
 not re-tuned per cell. Decision rules were fixed before submission;
@@ -367,13 +374,61 @@ What this changes:
   it, so the subspace's early lead over the control (Sec. 2.1) is the
   control's slow start. With NorMuon on, that deficit is gone by step
   2500 (control − r32 = +0.0002); with NorMuon off a residue stays.
-- Whether the control's final loss still carries any of it is
-  untested. It ties rank 32, which has no early deficit, at five
-  seeds. If it does, the rank gains above are overstated by that
-  amount. The control without the rescale settles it (runs 105–107,
-  queued).
+- Whether the control's final loss still carries any of it was open
+  until the control was run without the rescale (next paragraph):
+  within the pre-set band it does not.
 - All cells share one lr, so the sizes here may move under per-cell
   tuning.
+
+The control without the rescale (runs 105–107, seeds 0–2; pre-set rule
+R4, `runs/headstart_stats.py`). It is Muon plus the NorMuon step on
+the rectangular matrices: the rank-0 path with Muon's own scaling in
+place of the fixed-norm rescale, bit-identical to Muon's update on the
+square matrices in the CPU check.
+
+| final val loss | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| old control (with the rescale) | 3.27638 | 3.27691 | 3.27531 | 3.27620 |
+| control without the rescale | 3.27481 | 3.27605 | 3.27539 | 3.27542 |
+| old − new | +0.00157 | +0.00086 | −0.00008 | +0.00078 |
+
+Rule: the repair helps if old − new is ≥ 0.0015 on average and
+positive at every seed; no effect if the mean is within ±0.001.
+Verdict: no effect. The slow start is gone (step 125: 4.603 / 4.598 /
+4.558 against 4.755–4.763 for the old control), and the gap it left
+closes over training: old − new is +0.158 at step 125, +0.010 at step
+1000 and +0.0012 at the end (seeds 0/1).
+
+Gains against the new control, same statistic as above (added after
+the runs; the pre-set rank rule was against the old control):
+
+| X | new control − X per seed | mean | p | 95% CI |
+|---|---|---|---|---|
+| rank 32 | −0.00154 −0.00085 −0.00041 | −0.0009 | — | −0.0024 to +0.0005 |
+| rank 256 | +0.00065 +0.00144 +0.00183 | +0.0013 | 0.03 | −0.0002 to +0.0028 |
+| rank 512 | +0.00379 +0.00490 +0.00462 | +0.0044 | 0.003 | +0.0030 to +0.0059 |
+| SinkSOAP | +0.00776 +0.00623 +0.00690 | +0.0070 | 0.002 | +0.0051 to +0.0089 |
+
+Rank 512 and SinkSOAP beat either control. Rank 256 met the 0.0015 bar
+against the old control (+0.0021) and does not against the new one
+(+0.0013). The rank arms keep the rescale and the new control does
+not, so a gain against the new control is the subspace's gain less
+whatever the rescale costs that arm; rank 32, which ties the old
+control, ends 0.0009 behind the new one (not resolved).
+
+The new control also gives the rank-0 cells that the failed gate
+called for (seeds 0/1; added after the runs): rank 0 with NorMuon off
+is Muon at the same lr/wd, rank 0 with NorMuon on is the new control.
+
+| seeds 0/1 | rank 0 | rank 32 | rank 512 | full |
+|---|---|---|---|---|
+| NorMuon's gain | +0.0050 | +0.0057 | +0.0034 | +0.0008 |
+| interaction, gain at rank 0 − gain at rank r | | −0.0008 (−0.0015 / −0.0001) | +0.0015 (+0.0011 / +0.0020) | +0.0042 (+0.0034 / +0.0049) |
+
+NorMuon is worth 0.005 at ranks 0 and 32, 0.0034 at rank 512 and
+0.0008 on top of SinkSOAP. The overlap is clear at full rank, sits at
+the edge of the pre-set bar at rank 512 (+0.0015, positive at both
+seeds) and is absent at rank 32.
 
 Where the rank is needed (seeds 0/1, descriptive): rank 32 everywhere
 with rank 512 on one group of sides. Precondition met (r32 − r512 =
@@ -417,7 +472,7 @@ SinkSOAP at about 9 s.
 
 ### 2.5 When the lead is built, and how the updates differ (descriptive)
 
-Nothing in this section is an intervention. Runs 97–113 test the
+Nothing in this section is an intervention. Sec. 2.6 tests the
 timing; what the difference between the updates is made of has no test
 yet.
 
@@ -432,15 +487,21 @@ validation checkpoints, mean over paired seeds, 8 GPUs).
 | rank 512 over Muon, same lr/wd (2 seeds) | 29 | 50 | 62 | 78 | 77 | 73 |
 | control over Muon, same lr/wd (2 seeds) | −9 | −4 | 10 | 21 | 24 | 25 |
 | SinkSOAP over Muon, own lr/wd (3 seeds) | 27 | 55 | 108 | 128 | 144 | 96 |
-| SinkSOAP over control (3 seeds) | 59 | 64 | 73 | 74 | 70 | 61 |
-| rank 512 over control (3 seeds) | 48 | 51 | 52 | 49 | 49 | 40 |
+| SinkSOAP over the old control (3 seeds) | 59 | 64 | 73 | 74 | 70 | 61 |
+| rank 512 over the old control (3 seeds) | 48 | 51 | 52 | 49 | 49 | 40 |
+| SinkSOAP over the control without the rescale (3 seeds) | 22 | 28 | 38 | 52 | 53 | 53 |
+| rank 512 over the control without the rescale (3 seeds) | 9 | 13 | 15 | 25 | 32 | 31 |
+| control without the rescale over Muon, same lr/wd (2 seeds) | 19 | 34 | 54 | 53 | 50 | 35 |
 
 No arm gains on Muon after about step 1250, where the lr is at 0.88 of
 its peak (the cooldown starts at step 975). Against Muon at the same
 lr/wd the SinkSOAP lead is 63% built by step 500 and complete by step
 1250. Against Muon at its own lr/wd it peaks at 151 near step 1500 and
-falls back to 96. Leads over the control are inflated early by the
-control's slow start (Sec. 2.4).
+falls back to 96. Leads over the old control are inflated early by
+its slow start (Sec. 2.4): against the control without the rescale
+SinkSOAP is 22 steps ahead at step 250 and about 50 from step 1250 on.
+Half of SinkSOAP's lead over Muon at the same lr/wd is this control's
+own lead over Muon.
 
 On 1 GPU (seed 0, single runs, lead over Muon run 5): SinkSOAP with an
 eigenbasis refreshed every 10 steps from step 0 (runs 8, 12) is 132–133
@@ -449,7 +510,7 @@ algorithm with a fresh basis for the first 200 steps only (run 13) is
 79 ahead at step 3000. So an early difference can last. It need not:
 with NorMuon on, the control's early deficit against rank 32 is gone by
 step 2500. Whether SinkSOAP's lead is kept once the curvature is
-switched off is therefore open (runs 97–104).
+switched off was therefore open. Sec. 2.6 tests it: it is not kept.
 
 Update geometry (`runs/update_geometry_scratch.py`; tables across
 states by `runs/update_geometry_table.py`): from the momentum and Gram
@@ -568,6 +629,111 @@ of a Shampoo-whitened gradient exist as methods in recent work (found
 by search on 2026-11-25, not yet read: arXiv 2610.30280, 2602.03096,
 2603.09697); what is measured here is how much of a full-rank
 curvature method's update each kind of change accounts for.
+
+### 2.6 Is the gain a head start? Curvature switched off and on (runs 97–107, 110–111)
+
+Seeds 0/1, 8 GPUs, 3250 steps, lr .04 / wd .025. Rules R5 and R6 were
+fixed before submission (`runs/predictions.md`), and
+`runs/headstart_stats.py` was committed before any of these runs
+started. Arms: SinkSOAP until step K, then the control's update (K =
+250, 500, 1250); and the control's update until step 1250, then
+SinkSOAP, with the Gram EMAs warmed over the 200 steps before the
+switch. The control is the one without the rescale (Sec. 2.4), and the
+momentum and NorMuon buffers carry across the switch.
+`research_stack/test_variant_math_cpu.py` checks the windowed optimizer
+bit for bit against a reference built from the two parent updates.
+
+Share of the SinkSOAP gain an arm ends with: (control − arm) /
+(control − SinkSOAP), final val loss, per seed. The rules need control
+− SinkSOAP ≥ 0.003 at both seeds (0.0078, 0.0062: met).
+
+| arm | final, seed 0 | final, seed 1 | share of the gain | pre-set verdict |
+|---|---|---|---|---|
+| control | 3.27481 | 3.27605 | 0 | |
+| SinkSOAP until step 250 | 3.27478 | 3.27653 | +0.00 / −0.08 | lost |
+| SinkSOAP until step 500 | 3.27456 | 3.27623 | +0.03 / −0.03 | lost |
+| SinkSOAP until step 1250 | 3.27213 | 3.27370 | +0.35 / +0.38 | partial |
+| SinkSOAP from step 1250 | 3.27071 | 3.27087 | +0.53 / +0.83 | late gain |
+| SinkSOAP throughout | 3.26705 | 3.26982 | 1 | |
+
+Rules: switched off, "head start" if the mean share is ≥ 0.8 and both
+seeds ≥ 0.6, "lost" if the mean is ≤ 0.3 and both ≤ 0.5, else partial;
+switched on, "late gain" if the mean is ≥ 0.6 and both ≥ 0.4.
+
+Val loss minus the control at the same step, mean of seeds 0/1:
+
+| step | 125 | 250 | 500 | 750 | 1000 | 1250 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| SinkSOAP throughout | −0.036 | −0.030 | −0.014 | −0.013 | −0.008 | −0.010 | −0.008 | −0.007 | −0.007 | −0.007 | −0.0070 |
+| until step 250 | −0.031 | −0.027 | −0.004 | +0.000 | +0.002 | +0.003 | +0.002 | +0.002 | +0.001 | +0.000 | +0.0002 |
+| until step 500 | −0.030 | −0.027 | −0.012 | −0.008 | −0.002 | −0.001 | −0.000 | +0.001 | +0.001 | +0.000 | −0.0000 |
+| until step 1250 | −0.032 | −0.029 | −0.014 | −0.008 | −0.006 | −0.007 | −0.008 | −0.005 | −0.004 | −0.003 | −0.0025 |
+| from step 1250 | +0.001 | −0.003 | −0.000 | +0.001 | −0.000 | −0.001 | +0.002 | −0.002 | −0.004 | −0.005 | −0.0046 |
+
+- It is not a head start. If the lead were kept, a run would end with
+  the share of the final lead it held at the switch: 0.34 / 0.43, 0.52
+  / 0.46 and 0.81 / 0.91 at K = 250, 500 and 1250 (lead in steps at K
+  over the end lead, per seed). It ends with 0.00 / −0.08, 0.03 / −0.03
+  and 0.35 / 0.38.
+- What is built early is forgotten within a few hundred steps. After
+  the switch at step 250 the 0.027 lead is gone by step 750, and the
+  run then sits 0.002–0.003 behind the control until about step 2000.
+  After the switch at step 500 the lead is gone by step 1250.
+- Late curvature pays. Switched on at step 1250, with 62% of the steps
+  left, SinkSOAP ends with 68% of the full gain. Nothing shows for the
+  first 250 steps after the switch; the gap then opens to −0.0045 by
+  step 2750.
+- The two windows add. Steps 0–1250 alone leave 36% and steps
+  1250–3250 alone 68%: 1.04 together (0.87 and 1.21 at the two seeds).
+  Steps 0–500 alone leave nothing, so if the windows add, the first
+  1250 steps earn their 36% between steps 500 and 1250.
+- From step 1000 on, SinkSOAP throughout sits a near-constant
+  0.007–0.010 below the control. The lead in steps is this offset
+  divided by the slope of the loss curve.
+
+Reading. The four joint readings fixed in advance paired "head start"
+or "lost" at step 1250 with a late gain or none. The outcome, partial
+at step 1250 with a late gain, is not one of them. The nearest is that
+the gain belongs to the optimizer that is running: it relaxes to that
+optimizer's level within a few hundred steps while the lr is at its
+peak, and more slowly in the cooldown, which is why a switch at step
+1250 leaves a third of it at the end.
+
+Cost (node 020-2-0). SinkSOAP from step 1250 takes 1826 s of train
+time, against 1317–1351 s for the control and 2111 s for SinkSOAP
+throughout, for 0.0046 of the 0.0070: the gain per added second is the
+same as for SinkSOAP throughout. No window arm reaches 3.28 sooner in
+wall-clock than the control: 1745 s (from step 1250) and 1590 s (until
+step 1250) against 1288–1321 s.
+
+Sanity checks set in advance. Before its switch an arm should track
+its parent: within ±0.01 of SinkSOAP for the switch-off arms and
+±0.005 of the control for the switch-on arm. Two checkpoints fall
+outside: SinkSOAP-until-500 at seed 0 is 0.017 above SinkSOAP at step
+125 (0.002 at step 250), and the switch-on arm at seed 0 is 0.0053
+from the control at step 875. Four same-seed copies of the SinkSOAP
+start differ by up to 0.017 at step 125 (4.559–4.575), so the bands
+were tighter than run-to-run noise at the first checkpoint; the code
+before the switch is bit-identical to the parent's in the CPU check.
+
+Twice the steps (rule R7, pending). The control at 6500 steps ends at
+3.18978 / 3.18931 (runs 110/111). The SinkSOAP and Muon runs at 6500
+steps stopped at step 3800 for lack of data (`RUNS.md`, incidents) and
+are queued again. Their first attempts are valid to step 3750 and
+were seen before the reruns. In them SinkSOAP's lead over the control
+is 87 / 86 / 89 / 108 steps at steps 1250 / 2500 / 3000 / 3750,
+against about 50 from step 1250 on in the 3250-step runs (seeds 0/1),
+and the loss gap is the same under both schedules from step 1000 on
+(0.006–0.011 against 0.007–0.010). The control's own lead over Muon
+at Muon's lr/wd grows more with the longer schedule: 277 steps at its
+halfway point, against 99 at step 1500 of the 3250-step runs. The rule
+needs the complete runs.
+
+Limits. Two seeds per window arm; one switch point for switching on;
+one lr and one schedule shape. A switch changes the update rule under
+running momentum and NorMuon buffers, so a transient of its own cannot
+be excluded: the run switched off at step 250 is 0.002–0.003 behind
+the control for about a thousand steps afterwards.
 
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
@@ -705,13 +871,20 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   beat the rank-0 control by 0.0021 / 0.0052 / 0.0078 final loss
   (p = 0.003 / 0.002 / 0.005), at +5.5% / +10.9% / +63.8% step time.
   None reaches 3.28 sooner than Muon or the control in wall-clock.
+  Against the control without the rescale (runs 105–107, 3 seeds):
+  0.0013 / 0.0044 / 0.0070; rank 256 falls below the 0.0015 bar,
+  rank 512 and SinkSOAP hold (p = 0.003 / 0.002).
 - [measured] NorMuon overlaps with full-rank SinkSOAP: it adds 0.0011
   there against 0.0038 at rank 512 (difference 0.0027, 95% CI +0.0020
   to +0.0034) and 0.0051 at rank 32. Below full rank the overlap is
   not established: the interaction is +0.0025 / +0.0039 / +0.0066 at
   rank 32 / 512 / full against the rank-0 cell (positive at every
   seed), but −0.0020 / +0.0003 / +0.0030 with Muon at the same lr/wd
-  in that cell's place (seeds 0/1). One lr for all cells.
+  in that cell's place (seeds 0/1). With repaired rank-0 cells (Muon
+  for NorMuon off, the control without the rescale for NorMuon on;
+  seeds 0/1): NorMuon's gain is 0.0050 / 0.0057 / 0.0034 / 0.0008 at
+  rank 0 / 32 / 512 / full, an interaction of −0.0008 / +0.0015 /
+  +0.0042. One lr for all cells.
 - [measured, failed check] Rank 0 with NorMuon off is 0.004 worse than
   Muon at the same lr/wd (seeds 0/1). The only code difference is
   COSMOS's rescale to the nominal Muon norm. The gap opens in the
@@ -722,14 +895,26 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   in val loss from step 12 to step 125 (run 114). It multiplies the
   attention updates by 1.6–2.05 on average over steps 3–12, where NS12
   has not lifted the momentum fully, and is within 3% of 1 by step
-  150. [untested] Its effect on the final loss with NorMuon on (runs
-  105–107), and on the higher-rank arms, which share it.
+  150.
+- [measured, pre-set rule, 3 seeds] The rescale's early cost does not
+  reach the control's final loss: old control − control without the
+  rescale = +0.0008 (+0.0016 / +0.0009 / −0.0001), inside the ±0.001
+  band set for "no effect". [untested] What it costs the higher-rank
+  arms, which share it; rank 32 ends 0.0009 behind the control without
+  it (not resolved).
 - [measured, descriptive] No arm gains on Muon after about step 1250:
   SinkSOAP's lead over Muon at the same lr/wd is 61 steps at step 500,
   101 at step 1250 and 98 at step 3000 (2 seeds); rank 512 and the
-  control have the same shape (Sec. 2.5). [untested] Whether the lead
-  survives switching the curvature off (runs 97–104) and whether it
-  grows with training length (runs 108–113).
+  control have the same shape (Sec. 2.5). Against the control without
+  the rescale SinkSOAP's lead is about 50 steps from step 1250 on.
+- [measured, pre-set rules, 2 seeds] The SinkSOAP gain is not a head
+  start. Switched off at step 250 or 500 the run ends with 0% of the
+  gain (−0.04 and 0.00; verdict: lost), switched off at step 1250 with
+  36% (partial), switched on at step 1250 with 68% (late gain); the
+  last two add to 1.04. One checkpoint of one arm fell outside each of
+  the two sanity bands set in advance, within run-to-run noise (Sec.
+  2.6). [pending] Whether the lead grows with training length (rule
+  R7; runs 108, 109, 112, 113 queued again).
 - [measured, descriptive: saved states of run 115 at steps 12–1000
   and of run 13 at step 2750, exact subspaces] The rank-r update covers
   3–4% / 27–29% / 50–53% of the Muon-to-SinkSOAP difference at rank
@@ -819,10 +1004,10 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
 
 ## 9. Open questions
 
-- The failed gate: the rescale is what slows the rank-0 path in the
-  first steps (run 114). Does the control's final loss carry any of
-  it (runs 105–107)? The higher-rank arms share the rescale; whether
-  they lose anything to it is untested.
+- The rescale: it slows the start of the rank-0 path (run 114) and
+  does not reach the control's final loss (runs 105–107). Do the
+  higher-rank arms lose anything to it? Rank 32 ends 0.0009 behind the
+  control without it.
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
   does one appear at rank 512?
@@ -832,11 +1017,14 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   Which carries the loss gain? Two arms would separate them: Muon with
   SinkSOAP's damping and no curvature memory, and SinkSOAP's
   directions with flat singular values.
-- Head start or sustained gain: every arm's lead over Muon stops
-  growing near step 1250. Is it kept when the curvature is switched off
-  (runs 97–102), is it regained when curvature is switched on late
-  (runs 103–104), and does it stay near 100 steps or double at 6500
-  steps (runs 108–113)?
+- Training length: the gain is not a head start (Sec. 2.6). Does the
+  loss offset stay near 0.007 at 6500 steps, and what does that make
+  the lead in steps (rule R7; runs 108, 109, 112, 113 queued again)?
+- Which steps pay: SinkSOAP's first 500 steps leave nothing at the
+  end, and its last 2000 steps earn 68% of the gain. Does SinkSOAP
+  from step 500 keep all of it? Why is early curvature forgotten:
+  because the lr is at its peak, or because of where training is?
+  A switch under a constant lr would separate the two.
 - Unequal ranks: the 768-wide side of the MLP matrices gives the most
   gain per unit of cost. How far does a high short-side rank with a low
   long-side rank get towards uniform rank 512?

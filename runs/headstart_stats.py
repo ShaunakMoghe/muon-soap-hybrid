@@ -148,3 +148,74 @@ if m2 is not None:
             print(f"  6500 steps, {label} over Muon: end lead " + " ".join("n/a" if l is None else f"{l:.0f}" for l in end_lead(g, m2))
                   + "  final Muon - arm " + fmt([x["final"] - y["final"] for x, y in zip(m2, g)]))
     print("  Muon final at 6500: " + " ".join(f"{r['final']:.5f}" for r in m2) + "  (predicted 3.215-3.245)")
+
+# ---------------------------------------------------------------------------
+# Added 2026-11-28, after runs 97-107 and 110/111 had finished. Descriptive:
+# nothing below was fixed in advance, and no verdict above depends on it.
+# ---------------------------------------------------------------------------
+import contextlib, io, re
+
+with contextlib.redirect_stdout(io.StringIO()):          # the module prints its own tables on import
+    from rank_normuon_stats import stats, ARMS
+CPS = (125, 250, 375, 500, 625, 750, 1000, 1250, 1500, 1750, 2000, 2250, 2500, 2750, 3000, 3250)
+MCH = [39, 40]                                           # Muon at the same lr/wd, seeds 0/1
+
+if base is not None and b is not None and have(A[1250]) is not None:
+    a1250 = have(A[1250])
+    ret = [(x["final"] - y["final"]) / g for x, y, g in zip(d, a1250, gain)]
+    print("\n== added after the runs: do the two halves add? retained(1250) + gain_late, seeds 0/1 ==")
+    print("  " + " ".join(f"{r + g_:+.2f}" for r, g_ in zip(ret, gl)) + f"   mean {mean(ret) + mean(gl):+.2f}")
+
+if base is not None:
+    print("\n== added after the runs: val loss minus D at the same step, mean of seeds 0/1 ==")
+    print("  step      " + " ".join(f"{t:>7}" for t in CPS))
+    for label, grp in (("S", S[:2]), ("A250", A[250]), ("A500", A[500]), ("A1250", A[1250]), ("B1250", B), ("C", C[:2])):
+        g = have(grp)
+        if g is not None:
+            print(f"  {label:<9} " + " ".join(f"{mean([x['vals'][t] - y['vals'][t] for x, y in zip(g, d)]):+7.4f}" for t in CPS))
+    print("\n== added after the runs: lead in steps over D, mean of seeds 0/1 ==")
+    LT = (250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000)
+    print("  step      " + " ".join(f"{t:>7}" for t in LT))
+    for label, grp in (("S", S[:2]), ("r512", ARMS["r512"][:2]), ("A250", A[250]), ("A500", A[500]), ("A1250", A[1250]), ("B1250", B), ("C", C[:2])):
+        g = have(grp)
+        if g is not None:
+            ls = [[lead(x, y, t) for x, y in zip(g, d)] for t in LT]
+            print(f"  {label:<9} " + " ".join("      -" if None in l else f"{mean(l):7.0f}" for l in ls))
+
+d3 = have(D)
+if d3 is not None:
+    print("\n== added after the runs: gains against D, 3 seeds (R1's statistic; R1 itself was set against C) ==")
+    fd = [r["final"] for r in d3]
+    for label, grp in (("r32", ARMS["r32"]), ("r256", ARMS["r256"]), ("r512", ARMS["r512"]), ("SinkSOAP", S), ("C", C), ("Muon own lr/wd", MUON)):
+        x = [r["final"] for r in have(grp)]
+        dd = [p - q for p, q in zip(fd, x)]
+        m, sd, se, t, p, (lo, hi) = stats(dd)
+        print(f"  D - {label:<15} {fmt(dd)}  mean {m:+.5f}  t {t:+6.2f}  p {p:.4f}  95% CI [{lo:+.5f}, {hi:+.5f}]")
+    mu = [r["final"] for r in have(MCH)]
+    n0 = [p - q for p, q in zip(mu, fd[:2])]
+    print("\n== added after the runs: NorMuon's gain by rank with repaired rank-0 cells, seeds 0/1 ==")
+    print("   (rank 0, NorMuon off = Muon at the same lr/wd; rank 0, NorMuon on = D)")
+    print(f"  N(0)    = Muon - D          {fmt(n0)}  mean {mean(n0):+.5f}")
+    for r, on, off in (("32", "r32", "r32_off"), ("512", "r512", "r512_off"), ("full", "sink", "sink_off")):
+        nr = [have([a_])[0]["final"] - have([b_])[0]["final"] for a_, b_ in zip(ARMS[off][:2], ARMS[on][:2])]
+        inter = [p - q for p, q in zip(n0, nr)]
+        print(f"  N({r:<4}) = {off:<9}- {on:<6} {fmt(nr)}  mean {mean(nr):+.5f}   I({r}) = N(0) - N({r}) {fmt(inter)}  mean {mean(inter):+.5f}")
+
+VALRE = re.compile(r"^step:(\d+)/(\d+) val_loss:([\d.]+) train_time:([\d.]+)s", re.M)
+d2 = have(D2)
+if d2 is not None and have(S2) is None:
+    first = []
+    for n, name in ((112, "run112_sinksoap_6500_s0"), (113, "run113_sinksoap_6500_s1")):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name, "stdout_attempt1_step3800.log")
+        vals = {int(m[1]): float(m[3]) for m in VALRE.finditer(open(path, errors="replace").read())} if os.path.exists(path) else {}
+        first.append({"vals": vals, "steps": 6500})
+    if all(f["vals"] for f in first):
+        LT = (250, 500, 1000, 1250, 1500, 2000, 2500, 3000, 3250, 3500, 3750)
+        print("\n== added after the runs, PARTIAL: SinkSOAP at 6500 steps from the first attempts (stopped at step 3800) over D ==")
+        print("  step               " + " ".join(f"{t:>7}" for t in LT))
+        ls = [[lead(x, y, t) for x, y in zip(first, d2)] for t in LT]
+        print("  lead in steps      " + " ".join("      -" if None in l else f"{mean(l):7.0f}" for l in ls))
+        print("  loss gap D - S     " + " ".join(f"{mean([y['vals'][t] - x['vals'][t] for x, y in zip(first, d2)]):+7.4f}" for t in LT))
+        if base is not None:
+            LS = tuple(t for t in LT if t <= 3250)
+            print("  3250 steps: gap    " + " ".join(f"{mean([y['vals'][t] - x['vals'][t] for x, y in zip(s, d)]):+7.4f}" for t in LS))

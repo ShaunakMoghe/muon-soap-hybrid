@@ -85,6 +85,16 @@ Headline findings (runs 1–115; caveats in `runs/analysis.md`):
   the step time; a warm-started
   amortization recovers the crossing at ~56% of that cost. Plain SOAP
   and a Newton-Muon port did not cross under the tested recipes.
+- Against published work (`runs/analysis.md` Sec. 8; every cited
+  number checked against the paper, 2026-11-29): no published
+  counterpart was found for the rank result or for the switch-off and
+  switch-on result; the training-length and update-geometry results
+  are partly published. The COSMOS paper's own rank table has rank 32
+  ahead of Muon and higher ranks slightly worse. That is for the
+  published algorithm, which has no NorMuon step and whose rank-0
+  limit (Muon with a norm rescale) shows no gain over Muon; the track-3
+  variant with NorMuon off is 0.0020 behind Muon at rank 32 here. The
+  published algorithm has not been run in this harness.
 
 ## Layout
 
@@ -154,5 +164,7 @@ curvature pays for, and why the early part is forgotten; whether the
 step-size part or the direction part of the SinkSOAP update carries
 its gain. Per-cell lr tuning for the NorMuon-off cells; unequal ranks
 on the two sides of the MLP matrices; the rank-0 control at 6
-Newton-Schulz iterations; a larger model (on hold until the 124M
-picture is settled).
+Newton-Schulz iterations; the published one-sided COSMOS algorithm in
+this harness, and the switches under a constant lr (both from the
+related-work reading, `runs/analysis.md` Sec. 8); a larger model (on
+hold until the 124M picture is settled).

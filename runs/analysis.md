@@ -4,7 +4,8 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-28 (runs 1–115; runs 116–129 queued).
+and provenance: `method_notes.md`. Last updated 2026-11-29 (runs
+1–115; runs 116–129 queued; related work in Sec. 8).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -40,6 +41,13 @@ Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
 difference, and it is step size on the attention matrices and
 direction on the MLP matrices. That section is descriptive.
+
+How the findings sit against published work is in Sec. 8. No published
+counterpart was found for the rank result or for the switch-off and
+switch-on result; the training-length and update-geometry results are
+partly published. The COSMOS paper's own rank table has rank 32 ahead
+of Muon for the published algorithm, which has no NorMuon step (Sec.
+8.1).
 
 ## 1. Setup
 
@@ -631,10 +639,11 @@ reach in the first steps (its output is 1.5x short of the nominal norm
 on attention at step 12 and within 2% by step 150, Sec. 2.4), so the
 columns for steps 12–125 compare SinkSOAP with an idealized Muon.
 Damped polar updates, noise-aware polar updates and the polar factor
-of a Shampoo-whitened gradient exist as methods in recent work (found
-by search on 2026-11-25, not yet read: arXiv 2610.30280, 2602.03096,
-2603.09697); what is measured here is how much of a full-rank
-curvature method's update each kind of change accounts for.
+of a Shampoo-whitened gradient exist as methods in recent work, and
+the decomposition and the damping form used above are published (Sec.
+8.4, read after this section was written); what is measured here is
+how much of a full-rank curvature method's update each kind of change
+accounts for.
 
 ### 2.6 Is the gain a head start? Curvature switched off and on (runs 97–107)
 
@@ -854,7 +863,7 @@ Cost-model closure: microbenchmark-predicted SinkSOAP overhead (1.88s)
 matches the measured run2−run1 delta (1.92s). The 2x SinkSOAP slowdown
 is an implementation choice (unamortized eigh), not an inherent cost —
 but run8 shows aggressive amortization can erase the quality edge
-(Sec. 8). 1-GPU timing flatters QR-SOAP (hides distributed sync) and
+(Sec. 9). 1-GPU timing flatters QR-SOAP (hides distributed sync) and
 punishes unamortized SinkSOAP (shards ÷W on multi-GPU); treat these as
 1-GPU bounds. NS count barely moves step time (~2% NS8-vs-NS12 within
 one node): Newton-Schulz iterations are a small cost fraction.
@@ -955,7 +964,340 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   update on the rectangular matrices, through the COSMOS code path.
   Matches COSMOS-r32 on final loss at Muon's step time.
 
-## 8. Claim register
+## 8. Related work: what is known and what is new
+
+Read on 2026-11-28 and 11-29, after runs 1–115 were analysed and after
+the rules for runs 116–129 were committed (`runs/lr_lazy_stats.py`); no
+rule or threshold was changed afterwards. Every number and quotation
+below was checked against the text of the version listed in Sec. 8.7.
+"Converted" marks a loss difference computed here as the log of a
+perplexity ratio. "No paper was found" reports a search (2026-11-28,
+by query and by following citations), not a proof of absence.
+
+| finding here | status | closest published result |
+|---|---|---|
+| Rank 32 adds nothing to the NorMuon step; the gain starts above rank 128 and grows to full rank (Sec. 2.1, 2.4) | new, and to be read against a published ablation | the COSMOS paper's rank table |
+| The full-rank gain is not a head start: switched off early it is lost, switched on late it is earned (Sec. 2.6) | new | switches between Muon and AdamW (River-Valley, Ephemeral Cost) |
+| Twice the steps: the full-rank lead grows 1.30 times, and the control's gain over Muon grows (Sec. 2.7) | partly known | gaps to Muon shrink with the token budget (Clarifying Shampoo) |
+| Update geometry: damped steps on attention, other directions on the MLP matrices (Sec. 2.5) | partly known | the decomposition (Clarifying Shampoo) and the damping form (Quadratic Lens) |
+
+### 8.1 Rank, and what is left at rank 0
+
+The COSMOS paper has its own rank table (Sec. 4.1, Table 4):
+LLaMA-130M on 5B tokens of C4, 5000 steps, COSMOS lr fixed at 5e-4,
+validation perplexity over rank r and discount factor γ, one value per
+cell with no seeds reported.
+
+| r \ γ | 0.1 | 0.25 | 0.5 | 1 |
+|---|---|---|---|---|
+| 32 | 20.58 | 20.55 | 20.54 | 20.54 |
+| 64 | 20.62 | 20.54 | 20.57 | 20.61 |
+| 128 | 20.65 | 20.58 | 20.63 | 20.72 |
+
+Muon is at 20.69 and SOAP at 20.59 (its Table 2, lr tuned per method).
+The text: "as rank increases, COSMOS performs slightly worse and is
+more sensitive to the choice of γ", which it puts down to one-step
+power iteration tracking the smaller of the top-r eigenvalues poorly.
+Converted, rank 32 is 0.005–0.007 in loss below Muon, where SOAP is
+0.005 below. The paper also runs Muon with COSMOS's normalization
+(Sec. 4.1, App. A.3 and D.1; lr tuned): it "does not make much
+difference to MUON, while COSMOS consistently outperforms both of
+them", so "normalization is not the only driving force". On
+modded-NanoGPT at 124M (an earlier version of the harness, 6200
+iterations) its Fig. 3 has COSMOS ahead of Muon.
+
+There, a subspace of rank 32 or 64 is what beats Muon, and more rank
+does not help. Here, rank 32 adds nothing and the gain starts above
+rank 128. The two experiments differ in more than the model:
+
+| | COSMOS paper | this repo |
+|---|---|---|
+| algorithm | subspace on one side; Adam-style second moment inside it; 5 Newton-Schulz iterations on the residual; rescale to a fixed Frobenius norm | the track-3 variant: subspaces on both sides, tracked the same way; Sinkhorn balance on the four blocks; 12 Newton-Schulz iterations on the residual; the same kind of rescale; NorMuon step on the rectangular matrices |
+| what is left at rank 0 | Muon with the rescale: no gain over Muon (its Fig. 5) | Muon with the NorMuon step: 0.0034 below Muon run at its own lr/wd, 0.0050 below Muon run at the control's (seeds 0/1) |
+| ranks | 32, 64, 128 | 0, 32, 256, 512, full; 64 and 128 as single 1-GPU runs |
+| seeds | not reported; one value per cell | 5 paired seeds for rank 32, the control and Muon; 3 for ranks 256, 512 and full |
+| lr | fixed for the rank table, tuned for the main comparison | one lr/wd for every cell |
+| model, data | LLaMA-130M, C4 | modded-NanoGPT track 3 (124M), FineWeb |
+
+- The published algorithm has no NorMuon step, and its own control for
+  the normalization shows no gain, so in the paper the edge over Muon
+  comes from the subspace. The track-3 variant has the NorMuon step,
+  and that step accounts for the whole of the rank-32 edge (control −
+  rank 32 = +0.0003, five seeds). The two results describe different
+  optimizers at rank 0 and need not conflict.
+- They do differ where they can be compared. With NorMuon off, rank 32
+  of the track-3 variant ends 0.0020 behind Muon at the same lr/wd
+  (seeds 0/1, Sec. 2.4); the paper's rank 32 is 0.005–0.007 ahead of
+  Muon. Possible reasons, none tested: the algorithm (a Sinkhorn
+  balance on four blocks against an Adam-style step on one side); the
+  rescale, whose cost to the rank arms is unmeasured (Sec. 2.4); an lr
+  chosen for the NorMuon-on cells; no repeats in the paper's table.
+- On the direction with rank the two do not overlap. The paper stops
+  at rank 128. Here ranks 64 and 128 sit at rank 32's level (thin
+  evidence) and the gain appears from rank 256 (0.0013 to 0.0021,
+  depending on the control).
+- The direct test is not run: the published one-sided algorithm in
+  this harness against Muon and against the control, or the control in
+  the paper's LLaMA-130M setting.
+
+Other published results that bear on this:
+
+- A variance step on Muon closing most of the gap to SOAP is
+  published. Frans et al. (GPT-2 at 162M, 10,000 steps; lr, wd, β1 and
+  β2 swept per method; Table 2): Muon 2.964, AdaMuon 2.950, SOAP 2.946
+  with the eigenbasis refreshed every 100 steps and 2.939 every 10.
+  The variance step covers 0.014 of the 0.018–0.025 from Muon to SOAP.
+  Here the control covers 0.0034 of the 0.0104 from Muon to SinkSOAP
+  at 3250 steps and 0.0046 of 0.0099 at 6500, each arm at its default
+  lr/wd, not swept (Sec. 2.7). AdaMuon keeps a second moment per
+  element and NorMuon one per row; Frans et al. name NorMuon as a
+  concurrent proposal of the same step.
+- The NorMuon paper reports that on modded-NanoGPT at 124M (6200
+  iterations) "Muon requires 6% more iterations than NorMuon to
+  achieve the same validation loss". By that measure the control's
+  0.0034 is about 3–4% here. The figure is rough: Muon's loss
+  interpolated between the two lengths of Sec. 2.7 (log-linear 2.8%,
+  linear 4.0%), for the step on the rectangular matrices only and 12
+  Newton-Schulz iterations.
+- The NorMuon step on square matrices. The NorMuon paper notes that
+  under exact orthogonalization every row norm is 1 when m ≤ n, so the
+  step does nothing there, and reports that with five Newton-Schulz
+  iterations it still helps (Sec. 3.1 and 4.1.3, a 1.1B model).
+  DGA-Muon proves the collapse to one global scalar on square and wide
+  matrices and reports that removing the step from the attention
+  matrices leaves validation "essentially unchanged". Runs 37/38 agree
+  with the latter: no detectable effect on the square matrices
+  (+0.0001 / +0.0008) at 12 iterations.
+- Only the top eigenspace. The SOAP-Muon note lists preconditioning
+  with the top eigenspace alone as a direction to try: with
+  eigenvalues falling as 1/i, 50 of 1000 directions would cut the
+  condition number from 1000 to 20. Here that expectation is not met:
+  the top 32 of 768 directions cover 3–4% of the way from Muon's
+  update to SinkSOAP's and the top 256 a quarter to a third (Sec.
+  2.5), and the loss gains follow.
+- The same note gives a size for a full-rank gain on modded-NanoGPT at
+  the batch size used here: a gap of "around ∼.005" between Muon and
+  one-sided SOAP followed by Muon (an earlier version of the harness).
+  Here SinkSOAP is 0.0104 below Muon, 0.0070 of it below the control.
+
+### 8.2 Not a head start
+
+No paper was found that switches a curvature method off or on inside
+one pre-training run and measures how much of the final gain is kept.
+The closest:
+
+- River-Valley (Sec. 6, Fig. 4): a 250M LLaMA-style model, one seed,
+  Muon at a constant lr and then AdamW from step 10k–14k of 15k. Later
+  switches end lower, and at 20k steps the hybrids end below Muon
+  alone under linear and cosine schedules. The paper reads Muon as an
+  "early-stage exploration optimizer". It switches between Muon and
+  AdamW; no arm switches a full-matrix method, and none switches a
+  method on.
+- Ephemeral Cost: 1.2B models with AdamW and Muon mixed step by step
+  during pre-training and exchanged between pre-training, continued
+  pre-training and fine-tuning. It finds that "final performance is
+  largely explained by the independent effects of the pretraining and
+  post-training optimizers". The two windows of Sec. 2.6 adding up to
+  the whole (0.36 + 0.68) is the same kind of statement inside one
+  run.
+- Purifying Shampoo (Sec. 4.4, a ViT on Imagewoof): an accurate
+  eigenbasis for the first 10% of training gives a final loss of about
+  0.04; accurate only for the last 10% gives 0.09–0.10, the same as
+  inaccurate throughout. Its reading: "frequent eigenbasis
+  computations are most beneficial early in training".
+
+The last result and Sec. 2.6 will be read as opposite. They answer
+different questions. Purifying Shampoo varies how accurate the basis
+is while the method stays on, and on that question the runs here
+agree: a basis refreshed every 10 steps from step 0 fails, and the
+same cadence after 200 fresh steps works (runs 8, 12, 13). The
+SOAP-Muon note calls this frequency warmup, and Khona et al. report
+early instability from a stale basis at large batch (Sec. 5.4). Sec.
+2.6 varies whether the curvature method runs at all: what it gains
+before step 500 is gone by the end, and running it only from step
+1250 earns 68% of the gain. A stale basis early does lasting damage;
+the gain itself is earned late.
+
+Not run, and what a reviewer will ask for: the same switches under a
+constant lr, as in River-Valley, to separate "the lr is at its peak"
+from "where training is"; a control for the transient a switch causes
+by itself; more than two seeds. Older work on switching optimizers
+(SWATS) and on when in training an intervention matters (Golatkar et
+al.) should be cited; both were read as abstracts only.
+
+### 8.3 Twice the steps
+
+- Same direction. Clarifying Shampoo (Table 1; a Llama 3 model at 320M
+  on C4, 10 seeds, lr and EMA constants swept per setting): from 1× to
+  8× the token budget KL-Shampoo goes from 24.95 ± 0.09 to 20.33 ±
+  0.05 in perplexity and Muon from 25.68 ± 0.09 to 20.67 ± 0.05 (±
+  2σ), a gap of 0.029 and then 0.017 in loss (converted). "As the
+  model size or token budget increases, the absolute perplexity gaps
+  between all methods decrease, although the relative ranking of the
+  optimizers remains largely unchanged." The baseline there is Muon;
+  for the corresponding statement here it is Muon with the NorMuon
+  step.
+- Opposite direction, outside our range. Wen et al. (130M to 1.2B,
+  tuned per setting): "within matrix-based optimizers, Muon performs
+  the best at 1-4× Chinchilla ratio but is overtaken by Soap and Kron
+  when the Chinchilla ratio increases", and at 16× SOAP beats Muon at
+  130M and 300M. On their convention, 20 tokens per non-embedding
+  parameter, the runs here are at 1.0× and 2.0× (85M non-embedding
+  parameters; 1.70B and 3.41B tokens).
+- The SOAP paper (Sec. 6.4) keeps its advantage over AdamW in longer
+  runs. MUON+ (Sec. 3.2) finds that a normalization step added to Muon
+  still beats Muon at about 200 tokens per parameter.
+
+New here: within one doubling the two parts of SinkSOAP's gain over
+Muon move in opposite directions. The full-rank part does not scale
+(lead 1.30 times, loss gap 0.0070 to 0.0052); the control's part grows
+(0.0034 to 0.0046).
+
+Clarifying Shampoo and Wen et al. tune the hyperparameters at each
+length. The runs here do not, at either length, and runs 116–123
+check the lr at 3250 steps only, for two arms.
+
+### 8.4 Update geometry
+
+Published:
+
+- The decomposition. Clarifying Shampoo writes Shampoo's update as a
+  left adaptation matrix times Muon's polar factor times a right
+  adaptation matrix (Eq. 10) and, in App. D.1 (Eq. 49), in the
+  momentum's singular bases with a middle matrix. That middle matrix
+  is the B of Sec. 2.5; the paper does not measure it.
+- The damping form. Quadratic Lens defines the damped polar update
+  (Sec. 4.2, App. F.2), which maps each singular value σ to
+  σ / sqrt(σ² + ε): the fit of Sec. 2.5 with ε = τ². It shows that a
+  finite number of Newton-Schulz steps acts this way, with a damping
+  scale of about 0.002 of the Frobenius norm for Muon's five steps.
+  That is about 0.05 of the rms singular value at that model's width
+  (computed here). The τ fitted in Sec. 2.5, for SinkSOAP against the
+  exact polar factor, is 0.25–0.37 of the rms singular value from step
+  250 on.
+- Attention against MLP. In Quadratic Lens (App. H; an 89.8M model
+  trained with Muon at the batch size used here) about a quarter of
+  the singular values of the attention momentum matrices lie below
+  that damping scale, and none of the MLP ones. This fits Sec. 2.5,
+  where the step-size part of the difference is large on attention and
+  small on the MLP matrices at the same τ.
+- A non-flat update. Frans et al. log the ratio of the largest to the
+  mean singular value of the update (Fig. 3): close to 1 for Muon,
+  between 2 and 3 for SOAP. Their Eq. 10 writes Adam with β1 = β2 as
+  sign(g) / sqrt(1 + σ² / g²), the same form per element.
+- Damping tested as a method. PRISM compares Muon with uniform
+  Tikhonov damping, which has the same form (gain ‖Mv‖ / sqrt(‖Mv‖² +
+  λ)): a final training loss of 3.325 against 3.285 for Muon, on a
+  model with 22M non-embedding parameters, in the one comparison it
+  reports.
+- The loss-optimal profile. Spectral Allocation estimates the
+  loss-optimal step along each singular direction of Muon's momentum
+  (a 64M modded-NanoGPT, held-out batches, a local quadratic
+  estimate): smallest on the leading direction, several times larger
+  and "mostly flat across the bulk". SinkSOAP's profile slopes the
+  other way: a full step on the large directions and less on the small
+  ones.
+- Methods of this kind exist: Newton-Schulz applied in a
+  Shampoo-whitened coordinate system (Mousse), a polar decomposition
+  that damps high-variance directions (PRISM), one-sided SOAP followed
+  by Muon (the SOAP-Muon note).
+
+New here: the split by matrix family (step sizes on attention;
+directions, and the part outside the momentum's span, on the MLP
+matrices); the fit itself, with one τ for all three families that
+rises over training; and the share-of-the-way table against rank.
+
+Sec. 2.5 already says that which part carries the loss gain is
+untested. PRISM and Spectral Allocation are reasons not to expect the
+step-size part to carry it: uniform damping hurt in the one published
+test, and the measured loss-optimal profile slopes the other way. Both
+are indirect, on other models.
+
+### 8.5 Full-rank methods against Muon elsewhere
+
+The full-rank gain here is for one method in one harness. Published
+comparisons of SOAP with Muon go both ways. Frans et al. (162M) and
+the COSMOS paper (130M and 350M) have SOAP ahead. Wen et al. have Muon
+ahead up to 4× the Chinchilla budget and SOAP ahead from 8×. Mousse
+has SOAP behind Muon on an 800M model, with the lr searched per
+optimizer (2.7638 against 2.7483, its Fig. 1). Clarifying Shampoo
+calls the evidence "mixed" and puts the discrepancies down to
+confounders in how the methods are run.
+
+In this harness the plain SOAP ports did not reach 3.28 under the two
+recipes tried (single 1-GPU runs; no claim, Sec. 7). SinkSOAP
+refreshes both eigenbases every step, replaces Adam's second moment
+in the rotated basis by a Sinkhorn balance, takes Muon's update scale
+and adds the NorMuon step, and it ends 0.0104 below Muon. The claim is
+about this method in this setting.
+
+### 8.6 Eigenbasis refresh, for runs 126–129
+
+- The SOAP paper (Sec. 6.2): refreshed every 1 to 100 steps, SOAP
+  beats AdamW throughout and degrades as the interval grows.
+- Frans et al. (Table 2): every 100 steps instead of every 10 costs
+  SOAP 0.007 (2.946 against 2.939).
+- The SOAP-Muon note (footnote 5): on modded-NanoGPT "even frequency
+  10 did nontrivially worse than frequency 1" (for SOAP by itself, as
+  read here), while SOAP followed by Muon ran at 40 "with nearly no
+  loss".
+- Khona et al. (Sec. 5.4): at large batch a stale basis causes
+  instability early in training; refreshing every step, with the
+  current gradient included, removes it.
+
+None of these tests a basis that is lazy only late, after a start on
+the control's update. Runs 126–129 do (every 10 and every 50 steps,
+from step 500). Their rules and predictions were fixed before this
+reading.
+
+### 8.7 Versions read
+
+- COSMOS paper: Liu et al., "COSMOS: A Hybrid Adaptive Optimizer for
+  Memory-Efficient Training of LLMs", arXiv:2502.17410v3.
+- NorMuon paper: Li et al., "NorMuon: Making Muon more efficient and
+  scalable", arXiv:2510.05491v1.
+- SOAP-Muon note: Vyas et al., "Improving SOAP using iterative
+  whitening and Muon", nikhilvyas.github.io/SOAP_Muon.pdf, as read on
+  2026-11-28.
+- Frans et al., "What Really Matters in Matrix-Whitening Optimizers?",
+  arXiv:2510.25000v1.
+- Clarifying Shampoo: Eschenhagen et al., "Clarifying Shampoo:
+  Adapting Spectral Descent to Stochasticity and the Parameter
+  Trajectory", arXiv:2602.09314v1.
+- Wen et al., "Fantastic Pretraining Optimizers and Where to Find
+  Them", arXiv:2509.02046v3.
+- River-Valley: Shen et al., "Towards Understanding the Power and
+  Limits of the Muon Optimizer: A River-Valley Perspective",
+  arXiv:2606.21514v2.
+- Ephemeral Cost: Zhao et al., "The Ephemeral Cost of Switching
+  Optimizers Across LLM Training Stages", arXiv:2610.22650v2.
+- Purifying Shampoo: Eschenhagen et al., "Purifying Shampoo:
+  Investigating Shampoo's Heuristics by Decomposing its
+  Preconditioner", arXiv:2506.03595v2.
+- Quadratic Lens: Shulgin et al., "A Quadratic Lens on Muon's Polar
+  Update: Benefits, Pitfalls, and the Role of Newton–Schulz",
+  arXiv:2610.30280v1.
+- SOAP paper: Vyas et al., "SOAP: Improving and Stabilizing Shampoo
+  using Adam", arXiv:2409.11321v2.
+- Khona et al., "SOAP, Muon, and Beyond: Pushing LLM Pretraining
+  Scales", arXiv:2607.20548v1.
+- DGA-Muon: Zhang and Yu, "DGA-Muon: Decoupled Geometry-Aligned
+  Adaptive Scaling for Muon", arXiv:2610.06578v2.
+- MUON+: Zhang et al., "MUON+: Towards More Effective Muon via One
+  Additional Normalization Step for LLM Pre-training",
+  arXiv:2602.21545v3.
+- PRISM: Yang, "PRISM: Structured Optimization via Anisotropic
+  Spectral Shaping", arXiv:2602.03096v1.
+- Spectral Allocation: Wu et al., "Spectral Allocation: Why Muon
+  Outperforms Adam, and How to Improve Muon", arXiv:2608.25990v1.
+- Mousse: Zhang et al., "Mousse: Rectifying the Geometry of Muon with
+  Curvature-Aware Preconditioning", arXiv:2603.09697v2.
+- Read as abstracts only: AdaMuon (Si et al., arXiv:2507.11005;
+  described above as in Frans et al. and the NorMuon paper); SWATS
+  (Keskar and Socher, arXiv:1712.07628); Golatkar et al.,
+  arXiv:1905.13277.
+
+## 9. Claim register
 
 - [measured] Profiler closure: 1.88s predicted vs 1.92s observed;
   SinkSOAP overhead ~97% eigh.
@@ -1106,13 +1448,21 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   eigenvalues, argsort/QR divergence). Decisive battery pending.
 - [hypothesized] Noise-robustness axis (NS contraction vs eigengap
   amplification); supported by fp64 traces, needs tensor-level proof.
-- [untested] A control without the fixed-norm rescale; rank-0 control
-  at NS6; COSMOS lr/wd tuning per cell;
+- [literature, checked against the cited texts, 2026-11-29] No
+  published counterpart was found for the rank result (rank 32 adds
+  nothing to the NorMuon step; gains from rank 256) or for the
+  switch-off / switch-on result. The training-length and
+  update-geometry results are partly published. The COSMOS paper's
+  rank table (rank 32 ahead of Muon, higher rank slightly worse) is
+  for an algorithm without the NorMuon step; with NorMuon off, rank 32
+  of the track-3 variant is 0.0020 behind Muon (seeds 0/1, one lr).
+  [untested] The published algorithm in this harness (Sec. 8).
+- [untested] Rank-0 control at NS6; COSMOS lr/wd tuning per cell;
   ranks between 128 and 256; unequal ranks beyond one-group-at-512;
   larger models.
 - [analytical] FSDP-vs-TP distributed-cost split; width scaling table.
 
-## 9. Open questions
+## 10. Open questions
 
 - The rescale: it slows the start of the rank-0 path (run 114) and
   does not reach the control's final loss (runs 105–107). Do the
@@ -1126,19 +1476,29 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
   by changing directions (most of it on the MLP matrices, Sec. 2.5).
   Which carries the loss gain? Two arms would separate them: Muon with
   SinkSOAP's damping and no curvature memory, and SinkSOAP's
-  directions with flat singular values.
+  directions with flat singular values. Two published results on
+  other models suggest the damping arm will not show the gain (Sec.
+  8.4).
 - Training length: at 6500 steps the full-rank gain is smaller in
   loss (0.0052 against 0.0070, 2 seeds) and the control's gain over
   Muon larger (Sec. 2.7). Is that the optimizers or the lr/wd, which
   no arm had retuned for the longer schedule? What sets the size of
   the gap, given that the current lr alone does not? More seeds at
   6500 steps, an lr check at both lengths and a second doubling would
-  say.
+  say. The published comparisons across lengths tune at each length,
+  and one of them has SOAP overtaking Muon only from 8 times the base
+  budget (Sec. 8.3).
 - Which steps pay: SinkSOAP's first 500 steps leave nothing at the
   end, and its last 2000 steps earn 68% of the gain. Does SinkSOAP
   from step 500 keep all of it? Why is early curvature forgotten:
   because the lr is at its peak, or because of where training is?
-  A switch under a constant lr would separate the two.
+  A switch under a constant lr would separate the two. A control for
+  the transient a switch causes by itself is also missing (Sec. 8.2).
+- The published COSMOS: its rank table has rank 32 ahead of Muon with
+  no NorMuon step, where the track-3 variant with NorMuon off is
+  0.0020 behind (Sec. 8.1). Does the published one-sided algorithm
+  beat Muon, and the control, in this harness? Does the control match
+  it in the paper's LLaMA-130M setting?
 - Unequal ranks: the 768-wide side of the MLP matrices gives the most
   gain per unit of cost. How far does a high short-side rank with a low
   long-side rank get towards uniform rank 512?

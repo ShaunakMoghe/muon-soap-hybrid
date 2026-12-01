@@ -645,6 +645,17 @@ def test_sources_1128():
     print(f"sources (2026-11-28 batch): {n} new scripts differ from their base only in the intended lines")
 
 
+def test_sources_1130():
+    """2026-11-30: lr 0.08 for the control and SinkSOAP, the grid step rule R8 calls for (runs 130-133)."""
+    n = 0
+    for base in ("cosmos_r0_norescale", "sinksoap"):
+        for s in (0, 1):
+            got = code_changes(f"{V}{base}_seed{s}.py", f"{V}{base}_lr080_seed{s}.py")
+            assert got == (LR_OLD, ["lr=0.08, weight_decay=0.025)"]), (base, s, got)
+            n += 1
+    print(f"sources (2026-11-30 batch): {n} new scripts differ from their base only in the block-matrix lr")
+
+
 def test_lazy(sink, on500, lazy, k_file, ctl):
     """Lazy refresh: eigenbases recomputed every REFRESH_EVERY steps of the window, reused in between."""
     keys = ("CURVATURE_FROM", "CURVATURE_UNTIL", "GRAM_WARMUP")
@@ -789,6 +800,7 @@ def main():
     on500 = load(V + "sinksoap_on500_seed0.py")
     for k in LAZY:
         test_lazy(sink, on500, load(V + f"sinksoap_on500_lazy{k}_seed0.py"), k, ctl)
+    test_sources_1130()
     print("VARIANT_MATH_OK")
 
 

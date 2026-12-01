@@ -34,6 +34,24 @@ R10 the same statistic and thresholds for Z10 and Z50.
 Sanity (a flag, not a gate): before step 500 the arms 124-129 run the
 control's code, so their val loss at steps 125-500 should be within
 0.015 of the control's at the same seed.
+
+R8b one grid step further. Set 2026-11-30, after R8 came out provisional
+    (both arms best at lr 0.056, both brackets open) and before runs
+    130-133 were submitted. Everything above this line is unchanged.
+      D(0.08) = 130/131    S(0.08) = 132/133
+    T, t_s and the three verdicts as in R8, over the four lrs. An arm is
+    CLOSED if its best lr is not 0.08, or if 0.08 beats 0.056 by less than
+    0.0010 (seed mean); otherwise STILL OPEN.
+      both closed            the verdict is final
+      only SinkSOAP open     T is a lower bound: GAIN SURVIVES is final,
+                             any other verdict stays provisional
+      only the control open  T is an upper bound: GAIN IS LR is final,
+                             any other verdict stays provisional
+      both open              provisional
+    No further grid step follows from this rule: lr 0.113 would be a new
+    decision. A run at lr 0.08 that does not finish or ends in NaN is
+    entered in FAILED_080 by hand; its cell is left out of the minimum and
+    that arm counts as closed.
 """
 import os, sys
 
@@ -166,3 +184,48 @@ else:
         print(f"  {label:<6} -> {v}")
         for o in out:
             print(f"         {o}")
+
+print("\n== R8b: one grid step further (lr 0.08, runs 130-133); rule set 2026-11-30, before submission ==")
+D8, S8 = [130, 131], [132, 133]
+FAILED_080 = []                      # by hand: runs at lr 0.08 that did not finish or ended in NaN
+LRS4 = LRS + (0.08,)
+d4, s4 = dict(d), dict(s)
+d4[0.08], s4[0.08] = have(D8), have(S8)
+dead = {"control": any(n in FAILED_080 for n in D8), "SinkSOAP": any(n in FAILED_080 for n in S8)}
+for name, arm in (("control", d4), ("SinkSOAP", s4)):
+    cell = ("left out (a run failed)" if dead[name] else "pending" if arm[0.08] is None else
+            " ".join(f"{r['final']:.5f}" for r in arm[0.08]) + f" (mean {mean([r['final'] for r in arm[0.08]]):.5f})")
+    print(f"  {name:<8} lr 0.08: {cell}")
+ready = all(d4[l] is not None and s4[l] is not None for l in LRS) and all(
+    arm[0.08] is not None or dead[name] for name, arm in (("control", d4), ("SinkSOAP", s4)))
+if not ready:
+    print("  pending")
+else:
+    def best4(arm, name):
+        grid = [l for l in LRS4 if arm[l] is not None and not (l == 0.08 and dead[name])]
+        b = {l: mean([r["final"] for r in arm[l]]) for l in grid}
+        lb = min(grid, key=b.get)
+        return b, lb, lb != 0.08 or b[0.056] - b[0.08] < 0.0010
+
+    db4, lD4, cD = best4(d4, "control")
+    sb4, lS4, cS = best4(s4, "SinkSOAP")
+    T4 = db4[lD4] - sb4[lS4]
+    ts4 = [x["final"] - y["final"] for x, y in zip(d4[lD4], s4[lS4])]
+    v4 = "GAIN SURVIVES" if T4 >= 0.0050 and min(ts4) >= 0.0030 else "GAIN IS LR" if T4 <= 0.0020 else "REDUCED"
+    if cD and cS:
+        status = "FINAL"
+    elif cD:
+        status = ("FINAL (T is a lower bound)" if v4 == "GAIN SURVIVES"
+                  else "PROVISIONAL (SinkSOAP still open; T is a lower bound)")
+    elif cS:
+        status = ("FINAL (T is an upper bound)" if v4 == "GAIN IS LR"
+                  else "PROVISIONAL (control still open; T is an upper bound)")
+    else:
+        status = "PROVISIONAL (both still open)"
+    print(f"  best lr: control {lD4}, SinkSOAP {lS4}   tuned gain T {T4:+.5f} (per seed {fmt(ts4)}) -> {v4}  {status}")
+    edge = lambda b: "n/a" if 0.08 not in b else f"{b[0.08] - b[0.056]:+.5f}"
+    print(f"  bracket: control {'CLOSED' if cD else 'STILL OPEN'} (0.08 minus 0.056: {edge(db4)}); "
+          f"SinkSOAP {'CLOSED' if cS else 'STILL OPEN'} ({edge(sb4)})")
+    if 0.08 in db4 and 0.08 in sb4:
+        print("  gain at lr 0.08, D - S: " + fmt([x["final"] - y["final"] for x, y in zip(d4[0.08], s4[0.08])])
+              + f" (mean {db4[0.08] - sb4[0.08]:+.5f})")

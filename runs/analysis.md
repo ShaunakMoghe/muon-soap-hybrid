@@ -41,15 +41,15 @@ The gain is the same at three learning rates (Sec. 2.8; pre-set rule,
 2 seeds): SinkSOAP ends 0.0061, 0.0070 and 0.0070 below the control at
 lr 0.028, 0.04 and 0.056. Both arms end lowest at 0.056, the edge of
 the grid, so the pre-set verdict, "gain survives", is provisional
-until both have run at lr 0.080.
+until both have run at lr 0.08.
 
 SinkSOAP is not needed for the first 500 steps, and its eigenbasis has
 to be fresh (Sec. 2.9; pre-set rules, 2 seeds). Started at step 500 it
 keeps 98% of the gain. With the eigenbases refreshed every 10 steps it
-keeps 71% at +8% step time, and every 50 steps 13%. No version reaches
-3.28 sooner in wall-clock than the control. For the same added step
-time, the every-10 version gains more than a tracked low-rank subspace
-does (descriptive).
+keeps 71% for 24 ms added per step, and every 50 steps 13% for 4 ms.
+No version reaches 3.28 sooner in wall-clock than the control. For the
+same added step time, the every-10 version gains more than a tracked
+low-rank subspace does (descriptive).
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -866,8 +866,10 @@ its thresholds were not changed.
 Seeds 0/1, 8 GPUs, 3250 steps, wd .025. The control without the
 rescale and SinkSOAP at block-matrix lr 0.028 and 0.056, against 0.04
 in every earlier run of these arms (runs 105/106 and 73/74). Only the
-lr of the block-matrix optimizer changes: the AdamW groups, the weight
-decay, the shape of the schedule and the seeds do not. Rule R8 was
+lr of the block-matrix optimizer changes: the AdamW groups, the
+weight-decay coefficient, the shape of the schedule and the seeds do
+not (the decay applied per step does move with the lr; see Limits).
+Rule R8 was
 fixed before submission (`runs/predictions.md`), and
 `runs/lr_lazy_stats.py` was committed before any run of the batch
 started. The eight new runs ran on node 014-23-0; the references at
@@ -892,7 +894,9 @@ and T = 0.0070 (0.0062 / 0.0078). Both brackets are open: 0.056 beats
 0.04 by 0.0017 in each arm. The reading fixed in advance for a
 provisional outcome is to say nothing about the tuned gain until the
 bracket is closed, so no tuned gain is claimed here. The step the rule
-calls for is lr 0.080 for both arms; it has not been run.
+calls for is lr 0.08 for both arms. It is prepared as runs 130–133,
+with its rule (R8b, set before any of them ran) in
+`runs/lr_lazy_stats.py`, and has not been run.
 
 What the runs show without the rule (added after the runs):
 
@@ -932,11 +936,15 @@ Control − SinkSOAP at the same lr, mean of seeds 0/1:
 
 Against Muon at its own lr/wd, which was not varied, the control at
 lr 0.056 is 0.0051 ahead (0.0034 at lr 0.04) and SinkSOAP 0.0121
-(0.0104). These are not tuned comparisons: Muon has one lr.
+(0.0104). These are not tuned comparisons: Muon's lr was not swept.
 
 Limits. Two seeds per cell. Three lrs, with both optima at the upper
-edge of the grid. Weight decay fixed. Muon's lr was not varied, and
-the 6500-step runs of Sec. 2.7 were not retuned. A single checkpoint
+edge of the grid. The weight-decay coefficient is fixed, and the
+update multiplies the weights by 1 − lr × wd, so the decay applied per
+step moves with the lr (0.0007, 0.0010 and 0.0014 at the peak lr of
+the three settings): the check does not separate step size from
+decay. Muon's lr was not varied, and the 6500-step runs of Sec. 2.7
+were not retuned. A single checkpoint
 of one run is good to about ±0.002 (Sec. 2.7), so the tables over
 training show shape, not small differences.
 
@@ -1599,7 +1607,7 @@ not explained.
   0.0078). Both arms end lowest at 0.056, 0.0017 below 0.04, so
   neither optimum is bracketed: the pre-set verdict, "gain survives"
   with a tuned gain of 0.0070, is provisional and no tuned gain is
-  claimed. [untested] lr 0.080 for both arms, which the rule calls
+  claimed. [untested] lr 0.08 for both arms, which the rule calls
   for; Muon's lr; the lr at 6500 steps (Sec. 2.8).
 - [measured, pre-set rule, 2 seeds] The first 500 steps of SinkSOAP
   are not needed. The control's update to step 500, then SinkSOAP,
@@ -1608,7 +1616,8 @@ not explained.
 - [measured, pre-set rules, 2 seeds] The eigenbasis has to be fresh.
   Refreshed every 10 steps from step 500, SinkSOAP keeps 71% of the
   gain (0.60 / 0.82; partial) at +8.2% step time; every 50 steps, 13%
-  (0.11 / 0.15; lost) at +1.3%. Time to 3.28 against the control by
+  (0.11 / 0.15; lost) at +1.3% (node 014-23-0, where rank 256 costs
+  +7.4% and rank 512 +14.4%). Time to 3.28 against the control by
   the pre-set estimate: +69% / +5% / +1% for a refresh every step /
   10 / 50 (costs, costs, tie). No arm pays.
   [measured, descriptive, 2 seeds] For 24 ms added per step the
@@ -1741,7 +1750,7 @@ not explained.
   and one of them has SOAP overtaking Muon only from 8 times the base
   budget (Sec. 8.3).
 - The lr bracket: both arms end lowest at lr 0.056, the edge of the
-  grid, and the pre-set rule calls for lr 0.080 for both before a
+  grid, and the pre-set rule calls for lr 0.08 for both before a
   tuned gain is stated (Sec. 2.8). Muon's lr has not been varied, so
   the control's gain over Muon (0.0034 at lr 0.04, 0.0051 at 0.056)
   is not a tuned comparison either.

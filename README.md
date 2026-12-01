@@ -57,19 +57,22 @@ Headline findings (runs 1–129; caveats in `runs/analysis.md`):
   or 0.056, SinkSOAP ends 0.0061, 0.0070 and 0.0070 lower. Both arms
   end lowest at 0.056, the edge of the grid and 0.0017 below 0.04, the
   lr of every earlier run. The pre-set verdict, "gain survives", is
-  therefore provisional until both arms have run at lr 0.080. The
+  therefore provisional until both arms have run at lr 0.08. The
   early lead does depend on the lr (0.076 at step 125 at lr 0.028,
   none at lr 0.056); the final gain does not.
 - SinkSOAP is not needed for the first 500 steps, and its eigenbasis
   has to be fresh (pre-set rules, 2 seeds). The control's update to
   step 500 and SinkSOAP afterwards keeps 98% of the gain. With the
-  eigenbases refreshed every 10 steps it keeps 71% at +8.2% step time;
-  every 50 steps, 13% at +1.3%. None reaches 3.28 sooner in
-  wall-clock than the control. For the step time a tracked rank-256
-  subspace adds, the every-10 version gains five times as much, and it
-  matches rank 512 for about half the added time. That comparison is
-  descriptive: the arms differ in more than rank and refresh, and
-  state and communication are not compared.
+  eigenbases refreshed every 10 steps it keeps 71% for 24 ms added
+  per step; every 50 steps, 13% for 4 ms. These runs were on the
+  faster of the two nodes (297 ms per control step), so in percent
+  that is +8.2% and +1.3%, against +7.4% for rank 256 and +14.4% for
+  rank 512 on the same node. None reaches 3.28 sooner in wall-clock
+  than the control. On the same two seeds the every-10 version gains
+  0.0049 over the control; rank 256, which adds 21–22 ms, gains
+  0.0010, and rank 512, which adds 43 ms, gains 0.0043. That
+  comparison is descriptive: the arms differ in more than rank and
+  refresh, and state and communication are not compared.
 - Every arm's lead over Muon is built early. Measured in steps along
   the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
   at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
@@ -132,7 +135,7 @@ Headline findings (runs 1–129; caveats in `runs/analysis.md`):
   `analysis.md` Sec. 2.5 (`update_geometry_table.py` prints their
   tables across saved states); `headstart_stats.py` applies the
   pre-set rules to runs 97–113 and `lr_lazy_stats.py` those of runs
-  116–129.
+  116–133.
 - `profile/` — optimizer microbenchmarks (time / memory / noise floor).
 
 ## Upstreams (all public)
@@ -174,9 +177,11 @@ submission): the control and SinkSOAP at lr 0.028 and 0.056 (0.04 in
 every earlier run); and SinkSOAP started at step 500, with its
 eigenbases refreshed every step, every 10 steps and every 50 steps (2
 seeds each; findings above).
-Queued: nothing.
+Queued: nothing. Prepared and not submitted: the control and SinkSOAP
+at lr 0.08 (runs 130–133), with their rule (R8b) in
+`runs/lr_lazy_stats.py`.
 Open: the lr check leaves both optima at the edge of its grid, so a
-tuned gain awaits lr 0.080 for the control and SinkSOAP; Muon's lr has
+tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr has
 not been varied, and no arm was retuned for 6500 steps. Cadences
 between a refresh every step and every 10, a slower Gram EMA, and the
 state and communication cost of a lazily refreshed full-rank basis.

@@ -1,0 +1,3 @@
+run131 no-rescale control at lr 0.08 seed1 8-GPU @ HEAD
+variant: variants/train_gpt_cosmos_r0_norescale_lr080_seed1.py
+8 GPUs, 3250 steps, ckpt OFF (world_size assert)

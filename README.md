@@ -6,7 +6,7 @@ Muon-family vs SOAP-family optimizers on modded-NanoGPT Track 3 (124M
 parameters, 3250 steps) to find out, and to identify concrete hybrid
 ingredients.
 
-Headline findings (runs 1–115; caveats in `runs/analysis.md`):
+Headline findings (runs 1–129; caveats in `runs/analysis.md`):
 
 - The COSMOS track-3 variant beats Muon by a small, well-resolved
   margin: 0.0026 lower final loss and 25–50 fewer steps to 3.28 on all
@@ -52,6 +52,24 @@ Headline findings (runs 1–115; caveats in `runs/analysis.md`):
   Muon is the same at both lengths (0.010), with more of it coming
   from the cheap part: the NorMuon step and the lr/wd. No arm's lr/wd
   was retuned for the longer schedule.
+- The full-rank gain is the same at three learning rates (pre-set
+  rule, 2 seeds). With the control and SinkSOAP both at lr 0.028, 0.04
+  or 0.056, SinkSOAP ends 0.0061, 0.0070 and 0.0070 lower. Both arms
+  end lowest at 0.056, the edge of the grid and 0.0017 below 0.04, the
+  lr of every earlier run. The pre-set verdict, "gain survives", is
+  therefore provisional until both arms have run at lr 0.080. The
+  early lead does depend on the lr (0.076 at step 125 at lr 0.028,
+  none at lr 0.056); the final gain does not.
+- SinkSOAP is not needed for the first 500 steps, and its eigenbasis
+  has to be fresh (pre-set rules, 2 seeds). The control's update to
+  step 500 and SinkSOAP afterwards keeps 98% of the gain. With the
+  eigenbases refreshed every 10 steps it keeps 71% at +8.2% step time;
+  every 50 steps, 13% at +1.3%. None reaches 3.28 sooner in
+  wall-clock than the control. For the step time a tracked rank-256
+  subspace adds, the every-10 version gains five times as much, and it
+  matches rank 512 for about half the added time. That comparison is
+  descriptive: the arms differ in more than rank and refresh, and
+  state and communication are not compared.
 - Every arm's lead over Muon is built early. Measured in steps along
   the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
   at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
@@ -151,14 +169,18 @@ seeds each). The Muon and SinkSOAP runs at 6500 steps are reruns:
 their first attempts stopped at step 3800 when the training data ran
 out (`runs/RUNS.md`, incidents). Two 1-GPU diagnostics (runs 114,
 115).
-Queued (runs 116–129, submitted 2026-11-28, rules fixed before
+Measured since (runs 116–129, 2026-11-30, rules fixed before
 submission): the control and SinkSOAP at lr 0.028 and 0.056 (0.04 in
-every run so far), which is the lr check named under Open; and
-SinkSOAP started at step 500, with its eigenbases refreshed every
-step, every 10 steps and every 50 steps.
-Open: every arm runs at one lr/wd, so whether the full-rank gain, and
-its shrinking at 6500 steps, survive tuning the lr of the control and
-of SinkSOAP is untested. What the fixed-norm rescale costs the
+every earlier run); and SinkSOAP started at step 500, with its
+eigenbases refreshed every step, every 10 steps and every 50 steps (2
+seeds each; findings above).
+Queued: nothing.
+Open: the lr check leaves both optima at the edge of its grid, so a
+tuned gain awaits lr 0.080 for the control and SinkSOAP; Muon's lr has
+not been varied, and no arm was retuned for 6500 steps. Cadences
+between a refresh every step and every 10, a slower Gram EMA, and the
+state and communication cost of a lazily refreshed full-rank basis.
+What the fixed-norm rescale costs the
 higher-rank arms, which share it; which steps of training the
 curvature pays for, and why the early part is forgotten; whether the
 step-size part or the direction part of the SinkSOAP update carries

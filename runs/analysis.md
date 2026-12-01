@@ -4,8 +4,8 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-29 (runs
-1–115; runs 116–129 queued; related work in Sec. 8).
+and provenance: `method_notes.md`. Last updated 2026-11-30 (runs
+1–129; related work in Sec. 8).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -36,6 +36,20 @@ rule, 2 seeds). At 6500 steps SinkSOAP's lead over the control is 75
 steps against 57 at 3250 steps, 1.30 times for twice the steps, and
 the loss gap at the end is smaller, 0.0052 against 0.0070. The
 control's own gain over Muon grows instead, from 0.0034 to 0.0046.
+
+The gain is the same at three learning rates (Sec. 2.8; pre-set rule,
+2 seeds): SinkSOAP ends 0.0061, 0.0070 and 0.0070 below the control at
+lr 0.028, 0.04 and 0.056. Both arms end lowest at 0.056, the edge of
+the grid, so the pre-set verdict, "gain survives", is provisional
+until both have run at lr 0.080.
+
+SinkSOAP is not needed for the first 500 steps, and its eigenbasis has
+to be fresh (Sec. 2.9; pre-set rules, 2 seeds). Started at step 500 it
+keeps 98% of the gain. With the eigenbases refreshed every 10 steps it
+keeps 71% at +8% step time, and every 50 steps 13%. No version reaches
+3.28 sooner in wall-clock than the control. For the same added step
+time, the every-10 version gains more than a tracked low-rank subspace
+does (descriptive).
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -701,7 +715,9 @@ Val loss minus the control at the same step, mean of seeds 0/1:
 - The two windows add. Steps 0–1250 alone leave 36% and steps
   1250–3250 alone 68%: 1.04 together (0.87 and 1.21 at the two seeds).
   Steps 0–500 alone leave nothing, so if the windows add, the first
-  1250 steps earn their 36% between steps 500 and 1250.
+  1250 steps earn their 36% between steps 500 and 1250. It follows
+  that SinkSOAP from step 500 should keep the whole gain; Sec. 2.9
+  runs that arm, and it keeps 98%.
 - From step 1000 on, SinkSOAP throughout sits a near-constant
   0.007–0.010 below the control. The lead in steps is this offset
   divided by the slope of the loss curve.
@@ -731,8 +747,9 @@ start differ by up to 0.017 at step 125 (4.559–4.575), so the bands
 were tighter than run-to-run noise at the first checkpoint; the code
 before the switch is bit-identical to the parent's in the CPU check.
 
-Limits. Two seeds per window arm; one switch point for switching on;
-one lr and one schedule shape. A switch changes the update rule under
+Limits. Two seeds per window arm; one switch point for switching on
+here and a second, step 500, in Sec. 2.9; one lr and one schedule
+shape. A switch changes the update rule under
 running momentum and NorMuon buffers, so a transient of its own cannot
 be excluded: the run switched off at step 250 is 0.002–0.003 behind
 the control for about a thousand steps afterwards.
@@ -843,6 +860,200 @@ and Muon differ in lr/wd as well as in the NorMuon step, and Muon at
 the control's lr/wd was not run at 6500 steps. The reruns were not
 blind (the first attempts had been seen to step 3750); the rule and
 its thresholds were not changed.
+
+### 2.8 Learning-rate check (runs 116–123)
+
+Seeds 0/1, 8 GPUs, 3250 steps, wd .025. The control without the
+rescale and SinkSOAP at block-matrix lr 0.028 and 0.056, against 0.04
+in every earlier run of these arms (runs 105/106 and 73/74). Only the
+lr of the block-matrix optimizer changes: the AdamW groups, the weight
+decay, the shape of the schedule and the seeds do not. Rule R8 was
+fixed before submission (`runs/predictions.md`), and
+`runs/lr_lazy_stats.py` was committed before any run of the batch
+started. The eight new runs ran on node 014-23-0; the references at
+lr 0.04 ran on node 020-2-0, except SinkSOAP seed 1 (014-23-0).
+
+| final val loss, seed 0 / 1 (mean) | control | SinkSOAP | control − SinkSOAP |
+|---|---|---|---|
+| lr 0.028 | 3.27691 / 3.27888 (3.27790) | 3.27043 / 3.27325 (3.27184) | 0.00648 / 0.00563 (0.0061) |
+| lr 0.04 | 3.27481 / 3.27605 (3.27543) | 3.26705 / 3.26982 (3.26844) | 0.00776 / 0.00623 (0.0070) |
+| lr 0.056 | 3.27339 / 3.27405 (3.27372) | 3.26717 / 3.26626 (3.26672) | 0.00622 / 0.00779 (0.0070) |
+
+The rule. Tuned gain T: the control at its best lr minus SinkSOAP at
+its best lr, best by seed mean. "Gain survives" if T ≥ 0.0050 and the
+same difference is ≥ 0.0030 at both seeds; "gain is lr" if T ≤ 0.0020;
+otherwise reduced. An arm's bracket is closed if its best lr is 0.04
+or the best edge beats 0.04 by less than 0.0010; otherwise it is open,
+and the verdict is provisional until that arm has run one grid step
+further.
+
+Outcome: gain survives, provisional. Both arms end lowest at lr 0.056,
+and T = 0.0070 (0.0062 / 0.0078). Both brackets are open: 0.056 beats
+0.04 by 0.0017 in each arm. The reading fixed in advance for a
+provisional outcome is to say nothing about the tuned gain until the
+bracket is closed, so no tuned gain is claimed here. The step the rule
+calls for is lr 0.080 for both arms; it has not been run.
+
+What the runs show without the rule (added after the runs):
+
+- At the same lr the gain is 0.0061, 0.0070 and 0.0070 at lr 0.028,
+  0.04 and 0.056: no trend over a factor of two in lr, and positive at
+  every seed (0.0056 to 0.0078).
+- The two arms move with the lr in the same way. Against lr 0.04, lr
+  0.056 ends 0.0017 lower in both; lr 0.028 ends 0.0025 higher for the
+  control and 0.0034 for SinkSOAP. So lr 0.04, used in every earlier
+  run, is below the best lr of both arms at this length.
+- The higher lr is behind for most of the run and ahead only at the
+  end; the lower lr is the reverse (first table below). Both arms
+  reach 3.28 no sooner at lr 0.056 than at 0.04 (control 3175 / 3175
+  at both; SinkSOAP 3125 / 3100 against 3100 / 3125).
+- The early lead depends on the lr and the final gain does not (second
+  table). At step 125 SinkSOAP is 0.076 ahead of the control at lr
+  0.028, 0.036 at lr 0.04 and 0.006 behind at lr 0.056. From step 2000
+  on the gap is 0.006–0.008 at every lr. This fits Sec. 2.6: the early
+  lead is not what the final gain is made of.
+
+Val loss at lr l minus the same arm at lr 0.04, mean of seeds 0/1:
+
+| step | 125 | 500 | 1000 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|
+| control, lr 0.028 | −0.0319 | −0.0093 | −0.0121 | −0.0140 | −0.0127 | −0.0090 | −0.0013 | +0.0025 |
+| control, lr 0.056 | +0.0662 | +0.0153 | +0.0220 | +0.0198 | +0.0178 | +0.0127 | +0.0030 | −0.0017 |
+| SinkSOAP, lr 0.028 | −0.0717 | −0.0124 | −0.0165 | −0.0161 | −0.0131 | −0.0085 | −0.0002 | +0.0034 |
+| SinkSOAP, lr 0.056 | +0.1078 | +0.0178 | +0.0197 | +0.0187 | +0.0170 | +0.0123 | +0.0031 | −0.0017 |
+
+Control − SinkSOAP at the same lr, mean of seeds 0/1:
+
+| step | 125 | 250 | 500 | 1000 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|
+| lr 0.028 | +0.0755 | +0.0356 | +0.0174 | +0.0121 | +0.0096 | +0.0075 | +0.0066 | +0.0062 | +0.0061 |
+| lr 0.04 | +0.0357 | +0.0301 | +0.0144 | +0.0077 | +0.0075 | +0.0071 | +0.0071 | +0.0073 | +0.0070 |
+| lr 0.056 | −0.0058 | +0.0194 | +0.0119 | +0.0100 | +0.0086 | +0.0078 | +0.0075 | +0.0072 | +0.0070 |
+
+Against Muon at its own lr/wd, which was not varied, the control at
+lr 0.056 is 0.0051 ahead (0.0034 at lr 0.04) and SinkSOAP 0.0121
+(0.0104). These are not tuned comparisons: Muon has one lr.
+
+Limits. Two seeds per cell. Three lrs, with both optima at the upper
+edge of the grid. Weight decay fixed. Muon's lr was not varied, and
+the 6500-step runs of Sec. 2.7 were not retuned. A single checkpoint
+of one run is good to about ±0.002 (Sec. 2.7), so the tables over
+training show shape, not small differences.
+
+### 2.9 SinkSOAP from step 500, and a lazily refreshed eigenbasis (runs 124–129)
+
+Seeds 0/1, 8 GPUs, 3250 steps, lr .04 / wd .025, all on node 014-23-0.
+Arms: the control's update to step 500, then SinkSOAP with its Gram
+EMAs warmed over steps 300–499 (runs 124/125); and the same with the
+two Gram eigenbases of each matrix recomputed every 10 steps of the
+window (runs 126/127) or every 50 (runs 128/129) and reused in
+between. In the lazy arms the Gram EMAs are still updated every step,
+and the projection, the Sinkhorn balance (10 iterations), the rescale
+and the NorMuon step run every step in the cached bases. Rules R9 and
+R10 were fixed before submission with R8.
+`research_stack/test_variant_math_cpu.py` checks that the lazy variant
+with a refresh every step reproduces runs 124/125's update bit for
+bit, and a 12-step smoke gated the lazy runs.
+
+Share of the SinkSOAP gain an arm ends with, (control − arm) / (control
+− SinkSOAP), final val loss, per seed; control and SinkSOAP at lr 0.04
+as in Sec. 2.6. Step time is the steady slope over steps 1000–3250
+against the control-path runs on the same node (runs 116–119, 297.3
+ms).
+
+| arm | final, seed 0 | final, seed 1 | share of the gain | pre-set verdict | step time |
+|---|---|---|---|---|---|
+| control | 3.27481 | 3.27605 | 0 | | 297.3 ms |
+| SinkSOAP from step 500, refresh every step | 3.26823 | 3.26916 | +0.85 / +1.11 | keeps | 554.5 ms (+86.5%) |
+| refresh every 10 steps | 3.27014 | 3.27094 | +0.60 / +0.82 | partial | 321.7 ms (+8.2%) |
+| refresh every 50 steps | 3.27393 | 3.27513 | +0.11 / +0.15 | lost | 301.3 ms (+1.3%) |
+| SinkSOAP throughout | 3.26705 | 3.26982 | 1 | | 553.7–555.3 ms (+86%) |
+
+Rules: "keeps" if the mean share is ≥ 0.8 and both seeds ≥ 0.6, "lost"
+if the mean is ≤ 0.3 and both ≤ 0.5, else partial (the thresholds of
+Sec. 2.6). Mean shares: 0.98, 0.71 and 0.13.
+
+Val loss minus the control at the same step, mean of seeds 0/1:
+
+| step | 500 | 625 | 750 | 1000 | 1250 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| from step 500, every step | +0.0008 | −0.0009 | −0.0037 | −0.0048 | −0.0067 | −0.0074 | −0.0069 | −0.0075 | −0.0071 | −0.0067 |
+| every 10 steps | −0.0011 | −0.0034 | +0.0009 | −0.0043 | −0.0035 | −0.0055 | −0.0046 | −0.0055 | −0.0053 | −0.0049 |
+| every 50 steps | +0.0008 | +0.0042 | +0.0076 | +0.0063 | +0.0040 | +0.0024 | +0.0020 | −0.0002 | −0.0008 | −0.0009 |
+| SinkSOAP throughout | −0.0144 | −0.0131 | −0.0126 | −0.0077 | −0.0098 | −0.0075 | −0.0071 | −0.0071 | −0.0073 | −0.0070 |
+
+- The first 500 steps of curvature are not needed. Started at step
+  500, SinkSOAP ends with 98% of the gain of SinkSOAP throughout. This
+  is what the windows of Sec. 2.6 predicted if they add (steps 0–500
+  leave nothing, steps 0–1250 leave 0.36, steps 1250–3250 earn 0.68),
+  and the prediction was written down with the rule. The saving is
+  small: 1706–1709 s of train time against 1798–1804 s for SinkSOAP
+  throughout on the same node.
+- The offset builds within about 750 steps of the switch: −0.004 at
+  step 750, −0.007 at step 1250, and from step 1500 on the run is
+  level with SinkSOAP throughout. Switched on at step 1250 instead
+  (Sec. 2.6), nothing showed for 250 steps and the gap reached −0.0045
+  only by step 2750. The offset builds faster while the lr is high.
+- The eigenbasis has to be fresh. Refreshed every 10 steps the run
+  keeps 71% of the gain; every 50 steps, 13%. The every-50 run falls
+  behind the control after the switch, by 0.004 at step 625 and 0.008
+  at step 750, is still 0.002 behind at step 2000 and ends 0.0009
+  ahead. A late start does not make a stale basis safe.
+- The Gram EMAs have a memory of 20 steps (β 0.95). A basis that is
+  4.5 steps old on average loses a quarter of the gain, and one that
+  is 24.5 steps old loses nearly all of it. So the part of the
+  eigenbasis that pays changes about as fast as the EMA itself; a
+  basis that held slowly varying structure would have survived a
+  50-step refresh. This is a reading: β and the cadence were not
+  varied together.
+- Cost. The overhead is the eigendecomposition and nothing else: 257
+  ms per step when refreshed every step, 24 ms every 10 steps, 4 ms
+  every 50, on a 297 ms step. A SinkSOAP step in cached bases costs
+  what a control step costs, within 1 ms. Time to 3.28 by the pre-set
+  estimate (500 control steps, then the arm's steady step time to its
+  crossing step, against the control's crossing at step 3175): +69%
+  for every step, +5% for every 10, +1% for every 50; pre-set verdicts
+  costs, costs, tie. Crossing steps: 3100 / 3125, 3125 / 3125 and 3150
+  / 3175. No arm pays.
+
+Refresh against rank (added after the runs; no rule was set). Gain
+over the control in final loss, seeds 0/1, and the time an arm adds to
+a step, which is the same on both nodes (Sec. 2.4):
+
+| arm | added per step | on node 014-23-0 | gain over the control |
+|---|---|---|---|
+| rank 32, tracked every step | 5 ms | +1.6% | −0.0012 |
+| full rank from step 500, refresh every 50 | 4 ms | +1.3% | +0.0009 |
+| rank 512 on the 768-wide side of the MLP matrices | 11 ms | +3.6% | +0.0009 |
+| rank 256, tracked every step | 21–22 ms | +7.4% | +0.0010 |
+| full rank from step 500, refresh every 10 | 24 ms | +8.2% | +0.0049 |
+| rank 512, tracked every step | 43 ms | +14.4% | +0.0043 |
+| full rank from step 500, refresh every step | 257 ms | +86.5% | +0.0067 |
+| SinkSOAP throughout | 253–257 ms | +86% | +0.0070 |
+
+For the time rank 256 adds, a full-rank basis refreshed every 10 steps
+gains five times as much (0.0049 against 0.0010, the difference 0.0040
+and 0.0037 at the two seeds). It gains as much as rank 512 (0.0049
+against 0.0043, not resolved apart) for about half the added time. At
+this scale, giving up freshness is a cheaper way to buy curvature than
+giving up rank. The comparison is not clean. The rank arms run from
+step 0, carry the fixed-norm rescale, whose cost to them is unmeasured
+(Sec. 2.4), and track their subspaces with one QR step per update, so
+they do not hold the exact top eigenvectors. The lazy arms start at
+step 500 and hold two full eigenbases per matrix (logged peak memory
+30.39 GB against 30.24 for SinkSOAP and 30.09 for the control). State
+and communication, the reasons to prefer a low rank, are not compared
+here.
+
+Sanity check set in advance. Before step 500 these arms run the
+control's code, so their val loss at steps 125–500 should be within
+0.015 of the control's at the same seed: the largest differences are
+0.0029, 0.0069 and 0.0073 for the three arms.
+
+Limits. Two seeds per arm; one start step and two cadences; one lr;
+all matrices refresh on the same step. The control and SinkSOAP
+references at seed 0 ran on the other node, which changes step time
+and not the procedure.
 
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
@@ -980,6 +1191,7 @@ by query and by following citations), not a proof of absence.
 | The full-rank gain is not a head start: switched off early it is lost, switched on late it is earned (Sec. 2.6) | new | switches between Muon and AdamW (River-Valley, Ephemeral Cost) |
 | Twice the steps: the full-rank lead grows 1.30 times, and the control's gain over Muon grows (Sec. 2.7) | partly known | gaps to Muon shrink with the token budget (Clarifying Shampoo) |
 | Update geometry: damped steps on attention, other directions on the MLP matrices (Sec. 2.5) | partly known | the decomposition (Clarifying Shampoo) and the damping form (Quadratic Lens) |
+| Started at step 500 the full-rank method keeps its gain; refreshed every 10 steps it keeps 71%, every 50 steps 13% (Sec. 2.9, run after this reading) | partly known | a longer refresh interval costs SOAP quality (SOAP paper, Frans et al., the SOAP-Muon note); none starts late |
 
 ### 8.1 Rank, and what is left at rank 0
 
@@ -1115,8 +1327,10 @@ SOAP-Muon note calls this frequency warmup, and Khona et al. report
 early instability from a stale basis at large batch (Sec. 5.4). Sec.
 2.6 varies whether the curvature method runs at all: what it gains
 before step 500 is gone by the end, and running it only from step
-1250 earns 68% of the gain. A stale basis early does lasting damage;
-the gain itself is earned late.
+1250 earns 68% of the gain (from step 500, 98%: Sec. 2.9). A stale
+basis early does lasting damage; the gain itself is earned late. A
+stale basis late costs too: refreshed every 50 steps from step 500,
+the run keeps 13% of the gain (Sec. 2.9).
 
 Not run, and what a reviewer will ask for: the same switches under a
 constant lr, as in River-Valley, to separate "the lr is at its peak"
@@ -1250,6 +1464,18 @@ the control's update. Runs 126–129 do (every 10 and every 50 steps,
 from step 500). Their rules and predictions were fixed before this
 reading.
 
+Outcome (Sec. 2.9, 2026-11-30). Refreshed every 10 steps from step
+500, SinkSOAP keeps 71% of its gain, in line with the note's
+"nontrivially worse" at frequency 10. Every 50 steps it keeps 13%,
+and it is behind the control for several hundred steps after the
+switch, so a late start does not make a stale basis safe. The
+published costs of a longer interval are smaller: in Frans et al.
+SOAP gives up 0.007 of its 0.025 lead over Muon between every 10 and
+every 100 steps, and the note's SOAP followed by Muon runs at 40 "with
+nearly no loss". Those setups differ from this one in the method, the
+model and the tuning, and none was matched here, so the difference is
+not explained.
+
 ### 8.7 Versions read
 
 - COSMOS paper: Liu et al., "COSMOS: A Hybrid Adaptive Optimizer for
@@ -1367,6 +1593,31 @@ reading.
   at its own lr/wd 0.0034 → 0.0046; SinkSOAP's over Muon 0.0104 →
   0.0099. [untested] Whether this holds with each arm's lr/wd retuned
   for 6500 steps (Sec. 2.7).
+- [measured, pre-set rule, 2 seeds, provisional] The SinkSOAP gain is
+  the same at three lrs: control − SinkSOAP = 0.0061 / 0.0070 / 0.0070
+  at lr 0.028 / 0.04 / 0.056, positive at every seed (0.0056 to
+  0.0078). Both arms end lowest at 0.056, 0.0017 below 0.04, so
+  neither optimum is bracketed: the pre-set verdict, "gain survives"
+  with a tuned gain of 0.0070, is provisional and no tuned gain is
+  claimed. [untested] lr 0.080 for both arms, which the rule calls
+  for; Muon's lr; the lr at 6500 steps (Sec. 2.8).
+- [measured, pre-set rule, 2 seeds] The first 500 steps of SinkSOAP
+  are not needed. The control's update to step 500, then SinkSOAP,
+  keeps 98% of the gain (0.85 / 1.11; verdict: keeps), as the windows
+  of Sec. 2.6 predicted if they add (Sec. 2.9).
+- [measured, pre-set rules, 2 seeds] The eigenbasis has to be fresh.
+  Refreshed every 10 steps from step 500, SinkSOAP keeps 71% of the
+  gain (0.60 / 0.82; partial) at +8.2% step time; every 50 steps, 13%
+  (0.11 / 0.15; lost) at +1.3%. Time to 3.28 against the control by
+  the pre-set estimate: +69% / +5% / +1% for a refresh every step /
+  10 / 50 (costs, costs, tie). No arm pays.
+  [measured, descriptive, 2 seeds] For 24 ms added per step the
+  every-10 arm gains 0.0049 over the control; rank 256 tracked every
+  step adds 21–22 ms and gains 0.0010, and rank 512 adds 43 ms and
+  gains 0.0043. The two families differ in more than rank and refresh
+  (start step, rescale, how the basis is kept; Sec. 2.9). [untested]
+  State and communication cost of the lazy full-rank arm; cadences
+  between 1 and 10; a slower Gram EMA.
 - [measured, descriptive: saved states of run 115 at steps 12–1000
   and of run 13 at step 2750, exact subspaces] The rank-r update covers
   3–4% / 27–29% / 50–53% of the Muon-to-SinkSOAP difference at rank
@@ -1484,13 +1735,26 @@ reading.
   Muon larger (Sec. 2.7). Is that the optimizers or the lr/wd, which
   no arm had retuned for the longer schedule? What sets the size of
   the gap, given that the current lr alone does not? More seeds at
-  6500 steps, an lr check at both lengths and a second doubling would
-  say. The published comparisons across lengths tune at each length,
+  6500 steps, an lr check at 6500 steps (the one at 3250 steps is Sec.
+  2.8) and a second doubling would say. The published comparisons
+  across lengths tune at each length,
   and one of them has SOAP overtaking Muon only from 8 times the base
   budget (Sec. 8.3).
+- The lr bracket: both arms end lowest at lr 0.056, the edge of the
+  grid, and the pre-set rule calls for lr 0.080 for both before a
+  tuned gain is stated (Sec. 2.8). Muon's lr has not been varied, so
+  the control's gain over Muon (0.0034 at lr 0.04, 0.0051 at 0.056)
+  is not a tuned comparison either.
+- Refresh against rank: a full-rank basis refreshed every 10 steps
+  gains more per added millisecond than a low-rank subspace tracked
+  every step (Sec. 2.9, descriptive). Where between a refresh every
+  step and every 10 does the gain start to go? Does a slower Gram EMA
+  make a staler basis usable? Does a low-rank arm with exact top
+  eigenvectors, refreshed lazily, do as well as its tracked version?
+  What does the lazy full-rank arm cost in state and communication?
 - Which steps pay: SinkSOAP's first 500 steps leave nothing at the
-  end, and its last 2000 steps earn 68% of the gain. Does SinkSOAP
-  from step 500 keep all of it? Why is early curvature forgotten:
+  end, its last 2000 steps earn 68% of the gain, and from step 500 it
+  keeps all of it (Sec. 2.9). Why is early curvature forgotten:
   because the lr is at its peak, or because of where training is?
   A switch under a constant lr would separate the two. A control for
   the transient a switch causes by itself is also missing (Sec. 8.2).

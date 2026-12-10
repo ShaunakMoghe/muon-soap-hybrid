@@ -1063,6 +1063,108 @@ all matrices refresh on the same step. The control and SinkSOAP
 references at seed 0 ran on the other node, which changes step time
 and not the procedure.
 
+### 2.10 Are the switch results a weight-decay clock? (after the fact; test queued as runs 135–160)
+
+Found on 2026-12-10, after runs 97–129 were analysed. Nothing in this
+section was predicted. The rules for the runs that test it (R11–R14,
+`runs/forgetting_stats.py`) were committed before those runs were
+submitted; the numbers below are printed by the last section of that
+script.
+
+The identity. Every arm updates a block matrix as
+W ← (1 − lr_t·wd)·W − lr_t·U_t, with lr_t the scheduled lr (flat to
+step 975, then linear to zero at step 3250). The final weights are
+therefore
+
+    W_T = k(K)·W_K − Σ_{t≥K} k(t+1)·lr_t·U_t,    k(K) = Π_{t≥K} (1 − lr_t·wd),
+
+exactly and for any optimizer: what the run had written by step K is
+in the final weights with weight k(K). At lr 0.04 and wd 0.025, k is
+0.12 / 0.16 / 0.20 / 0.42 / 0.71 at K = 0 / 250 / 500 / 1250 / 2000.
+This is the published picture of decoupled weight decay as a moving
+average over the updates, with time scale 1/(lr·wd) (Sec. 8.8). The
+question here is narrower: is the loss gain of the full-rank method
+forgotten on the same clock?
+
+What matches, with no fitted number (two seeds per arm, per-seed
+values in brackets):
+
+| | share of the SinkSOAP gain | kernel |
+|---|---|---|
+| switched off at step 1250: kept | 0.36 (0.35 / 0.38) | k = 0.415 |
+| switched on at step 1250: earned | 0.68 (0.53 / 0.83) | 1 − k = 0.585 |
+| switched on at step 500: earned | 0.98 (0.85 / 1.11) | 1 − k = 0.801 |
+
+- The two windows add up during training, not only at the end. From
+  step 1250 on, the gaps to the control of "off at 1250" and "on at
+  1250" sum to the gap of SinkSOAP throughout within 0.0016 at every
+  checkpoint, and within 0.0006 from step 1750.
+- After the switch-off the run's share of the SinkSOAP gap falls
+  along the kernel: 0.76 / 0.68 / 0.57 / 0.52 / 0.42 / 0.38 / 0.36 at
+  steps 1750 to 3250 against k(1250, t) = 0.68 / 0.59 / 0.52 / 0.47 /
+  0.44 / 0.42 / 0.41. A share at a single checkpoint is uncertain by
+  about 0.2.
+- The gain at the same lr, divided by the part of the final weights
+  written during the run, 1 − k(0), is level across the lr check:
+  0.0078 / 0.0080 / 0.0074 at lr 0.028 / 0.04 / 0.056 (gains 0.0061 /
+  0.0070 / 0.0070; 1 − k(0) = 0.77 / 0.88 / 0.95).
+
+What does not match:
+
+- The early switches. Switched off at step 250 or 500 the run keeps
+  nothing (−0.04 and 0.00) where the kernel says 0.16 and 0.20. After
+  the step-500 switch the share falls about three times faster than
+  the kernel: 0.64 / 0.24 / 0.09 / 0.03 at steps 750 / 1000 / 1250 /
+  1500 against 0.78 / 0.61 / 0.48 / 0.39. Switched on at step 500 the
+  run has the whole gain by step 1500.
+- Twice the steps. A gain built at a steady rate and forgotten on
+  this clock would be about a tenth larger at 6500 steps (0.0078); it
+  is smaller (0.0052, Sec. 2.7).
+
+Reading, to be tested. Past the first several hundred steps, what an
+optimizer gained before step K is worth about k(K) of itself at the
+end, so a costly optimizer is paid for its last 1/(lr·wd) or so
+steps. One lr and one weight decay cannot tell this from a
+coincidence, or from a clock set by where training is. The kernel
+depends on lr·wd only, so moving them moves the prediction. For the
+step-1250 switch-off it is 0.64 at wd 0.0125 and 0.17 at wd 0.05 (lr
+0.04), and 0.54 / 0.29 / 0.17 at lr 0.028 / 0.056 / 0.08 (wd 0.025);
+if the step alone sets the share, it is 0.36 in every cell. A
+stricter form, in which the gain is still building at the switch,
+says 0.45 and 0.16, and 0.40 / 0.25 / 0.16.
+
+Runs 147–156 are these five cells, two seeds each, with the control
+and SinkSOAP at the two new weight decays as references (runs
+139–146; the lr references are runs 116–123 and 130–133). Rule R14,
+fixed in advance: with d_wd the share at wd 0.0125 minus the share at
+wd 0.05, and d_lr the share at lr 0.028 minus the share at lr 0.08,
+"weight-decay clock" needs d_wd ≥ 0.20 and d_lr ≥ 0.15, and "phase
+clock" needs both within ±0.10. The rule also states its power in
+advance. With two seeds it can show the clock (in about nine of ten
+repeats if the kernel holds as written, a little over half under the
+stricter form) and cannot by itself show its absence; a third seed
+after an unresolved outcome is allowed for in the rule.
+
+The same batch closes the tuning brackets that Sec. 2.8 left open:
+Muon at lr 0.0175 and 0.035 and at weight decay 0.025 and 0.1 (runs
+135–138 and 157–160, rule R11), the control and SinkSOAP at weight
+decay 0.0125 and 0.05 (R12), and how the gain changes with weight
+decay (R13; the steady-rate model says 1.48 : 1 : 0.56 at wd 0.0125 :
+0.025 : 0.05).
+
+The early mismatch has a candidate cause that is measured apart from
+the loss. Run 134 (the control, one GPU, weights saved every 250
+steps) gives the overlap of the weights at step K with the weights at
+step t, to set against the kernel (`runs/weight_memory_scratch.py`).
+If the early weights are overwritten faster than decay alone removes
+them, the early switches follow; if not, the early loss of the gain
+is the control catching up by learning. Queued, not run.
+
+Limits. After the fact; one lr and one weight decay; two seeds. The
+kernel is an identity for the weights. Applying it to a loss gain
+assumes that the gain is carried, linearly, by what each update
+wrote; the additivity above is the only support for that so far.
+
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
 | method | s/step | note |
@@ -1188,7 +1290,9 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
 Read on 2026-11-28 and 11-29, after runs 1–115 were analysed and after
 the rules for runs 116–129 were committed (`runs/lr_lazy_stats.py`); no
 rule or threshold was changed afterwards. Every number and quotation
-below was checked against the text of the version listed in Sec. 8.7.
+below was checked against the text of the version listed in Sec. 8.7,
+except in Sec. 8.8, which was added on 2026-12-10 from a search and
+is marked as not yet checked.
 "Converted" marks a loss difference computed here as the log of a
 perplexity ratio. "No paper was found" reports a search (2026-11-28,
 by query and by following citations), not a proof of absence.
@@ -1200,6 +1304,8 @@ by query and by following citations), not a proof of absence.
 | Twice the steps: the full-rank lead grows 1.30 times, and the control's gain over Muon grows (Sec. 2.7) | partly known | gaps to Muon shrink with the token budget (Clarifying Shampoo) |
 | Update geometry: damped steps on attention, other directions on the MLP matrices (Sec. 2.5) | partly known | the decomposition (Clarifying Shampoo) and the damping form (Quadratic Lens) |
 | Started at step 500 the full-rank method keeps its gain; refreshed every 10 steps it keeps 71%, every 50 steps 13% (Sec. 2.9, run after this reading) | partly known | a longer refresh interval costs SOAP quality (SOAP paper, Frans et al., the SOAP-Muon note); none starts late |
+
+| After a switch at step 1250 the share of the gain kept or earned is close to the weight-decay kernel, and the two windows add up at every checkpoint (Sec. 2.10: after the fact, test queued) | the kernel is known; its use for an optimizer's gain was not found | weights as a moving average of the updates (Wang and Aitchison; Straight to Zero); the cumulative decay as a forgetting law for training data (Bordt et al.) |
 
 ### 8.1 Rank, and what is left at rank 0
 
@@ -1526,10 +1632,57 @@ not explained.
   Outperforms Adam, and How to Improve Muon", arXiv:2608.25990v1.
 - Mousse: Zhang et al., "Mousse: Rectifying the Geometry of Muon with
   Curvature-Aware Preconditioning", arXiv:2603.09697v2.
+- Sec. 8.8, found by search on 2026-12-10 and not yet read in full:
+  Wang and Aitchison, "How to set AdamW's weight decay as you scale
+  model and dataset size", arXiv:2405.13698; Straight to Zero: Bergsma
+  et al., "Straight to Zero: Why Linearly Decaying the Learning Rate
+  to Zero Works Best for LLMs", arXiv:2502.15938; Bergsma et al.,
+  arXiv:2509.25380; Kosson et al., "Rotational Equilibrium: How Weight
+  Decay Balances Learning Across Neural Networks", arXiv:2305.17212;
+  Li, Lyu and Arora, "Reconciling Modern Deep Learning with
+  Traditional Optimization Analyses: The Intrinsic Learning Rate",
+  arXiv:2010.02916; Bordt et al., "How Much Can We Forget about Data
+  Contamination?", arXiv:2410.03249; AdEMAMix: Pagliardini et al.,
+  "The AdEMAMix Optimizer: Better, Faster, Older", arXiv:2409.03137;
+  Arefin et al., arXiv:2611.17876.
 - Read as abstracts only: AdaMuon (Si et al., arXiv:2507.11005;
   described above as in Frans et al. and the NorMuon paper); SWATS
   (Keskar and Socher, arXiv:1712.07628); Golatkar et al.,
   arXiv:1905.13277.
+
+### 8.8 The weight-decay time scale (searched 2026-12-10, not yet checked)
+
+Unlike the rest of this section, this part has not been checked
+against the papers' text. It rests on a search on 2026-12-10 and on
+summaries of the papers; the statements attributed to them are to be
+verified before any of this is relied on.
+
+Known. With decoupled weight decay the weights are a moving average
+of past updates with time scale 1/(lr·wd) (Wang and Aitchison),
+written out under an lr schedule as the per-step coefficients used in
+Sec. 2.10 (Straight to Zero). The same time scale governs how fast a
+normalized network reaches its equilibrium (Li, Lyu and Arora; Kosson
+et al.). The cumulative decay has also been used as a forgetting law,
+for training data: Bordt et al. bound how long contaminated examples
+can be remembered by Π(1 − lr_t·wd) and report that measured
+forgetting is faster than the bound, and a second paper by Bergsma et
+al. is reported to predict how much of a batch is retained from the
+same coefficients.
+
+Not found: the kernel applied to an optimizer's advantage, that is, a
+prediction of how much of a gain survives a switch-off, of what a
+switch-on earns, or of how the gain changes with lr and weight decay.
+Published switches report directions and no time scale: AdEMAMix
+(an earlier switch-on gains more; a switch-off ends between the two
+pure runs), River-Valley and Ephemeral Cost (Sec. 8.2). Arefin et al.
+apply weight decay for a window under Muon and report an effect that
+outlasts the window; with no decay afterwards their runs do not test
+forgetting.
+
+Two of these results caution against expecting the kernel to hold
+exactly: forgetting faster than the kernel (Bordt et al.), which is
+also what the switches at steps 250 and 500 show (Sec. 2.10), and
+effects that outlast an intervention (Arefin et al.).
 
 ## 9. Claim register
 
@@ -1721,6 +1874,15 @@ not explained.
   ranks between 128 and 256; unequal ranks beyond one-group-at-512;
   larger models.
 - [analytical] FSDP-vs-TP distributed-cost split; width scaling table.
+- [after the fact, untested] At lr 0.04 / wd 0.025 the share of the
+  SinkSOAP gain kept after a switch-off at step 1250 (0.36) and earned
+  by a switch-on at step 1250 (0.68) is close to the weight-decay
+  kernel (0.415 and 0.585), and the two windows add up at every
+  checkpoint from step 1250 (within 0.0016). The switches at steps 250
+  and 500 forget faster than the kernel, and the 6500-step gain is
+  smaller than a steady-rate model says. One setting, two seeds, found
+  after the runs: not a claim until runs 135–160 are in (rule R14,
+  Sec. 2.10). The kernel itself is published (Sec. 8.8).
 
 ## 10. Open questions
 
@@ -1753,7 +1915,10 @@ not explained.
   grid, and the pre-set rule calls for lr 0.08 for both before a
   tuned gain is stated (Sec. 2.8). Muon's lr has not been varied, so
   the control's gain over Muon (0.0034 at lr 0.04, 0.0051 at 0.056)
-  is not a tuned comparison either.
+  is not a tuned comparison either. Queued 2026-12-10: lr 0.08 for
+  both arms (runs 130–133); Muon at two more lrs and two more weight
+  decays, and the control and SinkSOAP at two more weight decays
+  (runs 135–146 and 157–160, rules R11–R13, Sec. 2.10).
 - Refresh against rank: a full-rank basis refreshed every 10 steps
   gains more per added millisecond than a low-rank subspace tracked
   every step (Sec. 2.9, descriptive). Where between a refresh every
@@ -1767,6 +1932,12 @@ not explained.
   because the lr is at its peak, or because of where training is?
   A switch under a constant lr would separate the two. A control for
   the transient a switch causes by itself is also missing (Sec. 8.2).
+  A candidate answer, found after the fact: the gain is forgotten on
+  the weight-decay clock, 1/(lr·wd) steps (Sec. 2.10). It fits the
+  switches at step 1250 and not the earlier ones, which forget
+  faster. Runs 147–156 test it at five more lr / weight-decay
+  settings (rule R14), and run 134 measures whether the weights
+  themselves turn over faster early on.
 - The published COSMOS: its rank table has rank 32 ahead of Muon with
   no NorMuon step, where the track-3 variant with NorMuon off is
   0.0020 behind (Sec. 8.1). Does the published one-sided algorithm

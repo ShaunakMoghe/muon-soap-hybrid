@@ -177,12 +177,20 @@ submission): the control and SinkSOAP at lr 0.028 and 0.056 (0.04 in
 every earlier run); and SinkSOAP started at step 500, with its
 eigenbases refreshed every step, every 10 steps and every 50 steps (2
 seeds each; findings above).
-Queued (2026-12-10): the control and SinkSOAP at lr 0.08 (runs
-130–133), with their rule (R8b, fixed before submission) in
-`runs/lr_lazy_stats.py`.
+Queued (2026-12-10), rules fixed before submission: the control and
+SinkSOAP at lr 0.08 (runs 130–133, rule R8b in
+`runs/lr_lazy_stats.py`); and runs 135–160 (rules R11–R14 in
+`runs/forgetting_stats.py`): Muon at two more lrs and two more weight
+decays, the control and SinkSOAP at two more weight decays, and
+SinkSOAP switched off at step 1250 at five more lr / weight-decay
+settings. The last group tests whether the share of the gain that
+survives a switch-off follows the weight-decay kernel, which so far is
+an after-the-fact match at one setting (`runs/analysis.md` Sec. 2.10).
+One 1-GPU run saves the weights every 250 steps (run 134).
 Open: the lr check leaves both optima at the edge of its grid, so a
-tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr has
-not been varied, and no arm was retuned for 6500 steps. Cadences
+tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr and
+weight decay have not been varied (queued), and no arm was retuned
+for 6500 steps. Cadences
 between a refresh every step and every 10, a slower Gram EMA, and the
 state and communication cost of a lazily refreshed full-rank basis.
 What the fixed-norm rescale costs the

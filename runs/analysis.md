@@ -1097,8 +1097,11 @@ values in brackets):
 
 - The two windows add up during training, not only at the end. From
   step 1250 on, the gaps to the control of "off at 1250" and "on at
-  1250" sum to the gap of SinkSOAP throughout within 0.0016 at every
-  checkpoint, and within 0.0006 from step 1750.
+  1250" sum to the gap of SinkSOAP throughout (about 0.0075) within
+  0.0018 at each of the 28 validation checkpoints, and within 0.0006
+  at the 22 from step 2000. These are seed means; at a single seed
+  the sum is off by up to 0.0035, +0.0010 on average at seed 0 and
+  −0.0010 at seed 1.
 - After the switch-off the run's share of the SinkSOAP gap falls
   along the kernel: 0.76 / 0.68 / 0.57 / 0.52 / 0.42 / 0.38 / 0.36 at
   steps 1750 to 3250 against k(1250, t) = 0.68 / 0.59 / 0.52 / 0.47 /
@@ -1878,7 +1881,8 @@ effects that outlast an intervention (Arefin et al.).
   SinkSOAP gain kept after a switch-off at step 1250 (0.36) and earned
   by a switch-on at step 1250 (0.68) is close to the weight-decay
   kernel (0.415 and 0.585), and the two windows add up at every
-  checkpoint from step 1250 (within 0.0016). The switches at steps 250
+  validation checkpoint from step 1250 (within 0.0018 of a gap of
+  0.0075, seed mean). The switches at steps 250
   and 500 forget faster than the kernel, and the 6500-step gain is
   smaller than a steady-rate model says. One setting, two seeds, found
   after the runs: not a claim until runs 135–160 are in (rule R14,

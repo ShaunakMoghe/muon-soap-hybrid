@@ -16,7 +16,9 @@ import torch
 import torch.distributed as dist
 
 CKPT_EVERY_DEFAULT = 250
-KEEP_LAST = 2
+# Checkpoints kept on disk. Default 2 (resume only). A diagnostic that needs
+# every snapshot sets CKPT_KEEP_LAST high (run 134, weight-memory analysis).
+KEEP_LAST = int(os.getenv("CKPT_KEEP_LAST", "2"))
 
 _term_requested = False
 

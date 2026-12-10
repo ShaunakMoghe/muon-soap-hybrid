@@ -656,6 +656,44 @@ def test_sources_1130():
     print(f"sources (2026-11-30 batch): {n} new scripts differ from their base only in the block-matrix lr")
 
 
+# ---------------------------------------------------------------------------
+# 2026-12-10 batch (runs 135-160): Muon at two more lrs and two more weight
+# decays; the control and SinkSOAP at two more weight decays; SinkSOAP
+# switched off at step 1250 at two more weight decays and three more lrs.
+# Constants only.
+# ---------------------------------------------------------------------------
+MUON_OLD = ["lr=0.025, weight_decay=0.05)"]
+WD_NEW = {"wd0125": "lr=0.04, weight_decay=0.0125)", "wd050": "lr=0.04, weight_decay=0.05)"}
+NEW_1210 = {
+    "baseline": {"lr0175": "lr=0.0175, weight_decay=0.05)", "lr035": "lr=0.035, weight_decay=0.05)",
+                 "wd025": "lr=0.025, weight_decay=0.025)", "wd100": "lr=0.025, weight_decay=0.1)"},
+    "cosmos_r0_norescale": WD_NEW,
+    "sinksoap": WD_NEW,
+    "sinksoap_off1250": dict(WD_NEW, lr028="lr=0.028, weight_decay=0.025)", lr056="lr=0.056, weight_decay=0.025)",
+                             lr080="lr=0.08, weight_decay=0.025)"),
+}
+
+
+def test_sources_1210():
+    """2026-12-10 batch: each new script = its base with the one optimizer-constant line changed."""
+    n = 0
+    for base, tags in NEW_1210.items():
+        old = MUON_OLD if base == "baseline" else LR_OLD
+        for tag, new in tags.items():
+            for s in (0, 1):
+                got = code_changes(f"{V}{base}_seed{s}.py", f"{V}{base}_{tag}_seed{s}.py")
+                assert got == (old, [new]), (base, tag, s, got)
+                n += 1
+    assert n == 26, n
+    # the switch-off scripts at another lr carry the same optimizer line as the reference runs at that lr
+    for tag in ("lr028", "lr056", "lr080"):
+        for s in (0, 1):
+            ref = code_changes(f"{V}sinksoap_seed{s}.py", f"{V}sinksoap_{tag}_seed{s}.py")
+            got = code_changes(f"{V}sinksoap_off1250_seed{s}.py", f"{V}sinksoap_off1250_{tag}_seed{s}.py")
+            assert ref == got, (tag, s, ref, got)
+    print(f"sources (2026-12-10 batch): {n} new scripts differ from their base only in the block-matrix lr or weight decay")
+
+
 def test_lazy(sink, on500, lazy, k_file, ctl):
     """Lazy refresh: eigenbases recomputed every REFRESH_EVERY steps of the window, reused in between."""
     keys = ("CURVATURE_FROM", "CURVATURE_UNTIL", "GRAM_WARMUP")
@@ -801,6 +839,7 @@ def main():
     for k in LAZY:
         test_lazy(sink, on500, load(V + f"sinksoap_on500_lazy{k}_seed0.py"), k, ctl)
     test_sources_1130()
+    test_sources_1210()
     print("VARIANT_MATH_OK")
 
 

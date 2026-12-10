@@ -43,4 +43,5 @@ sources (2026-11-28 batch): 14 new scripts differ from their base only in the in
 lazy10: REFRESH_EVERY=1 = sinksoap_on500 class bit-for-bit (4 windows); class = written-out reference bit-for-bit for 5 (window, k) cases with 2 eigh per matrix per refresh step; k=3 moves weights by 2.00e-01
 lazy50: REFRESH_EVERY=1 = sinksoap_on500 class bit-for-bit (4 windows); class = written-out reference bit-for-bit for 5 (window, k) cases with 2 eigh per matrix per refresh step; k=3 moves weights by 2.00e-01
 sources (2026-11-30 batch): 4 new scripts differ from their base only in the block-matrix lr
+sources (2026-12-10 batch): 26 new scripts differ from their base only in the block-matrix lr or weight decay
 VARIANT_MATH_OK

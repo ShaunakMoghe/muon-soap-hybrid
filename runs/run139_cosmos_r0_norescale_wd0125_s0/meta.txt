@@ -1,0 +1,3 @@
+run139 no-rescale control at wd 0.0125 seed0 8-GPU @ HEAD
+variant: variants/train_gpt_cosmos_r0_norescale_wd0125_seed0.py
+8 GPUs, 3250 steps, ckpt OFF (world_size assert)

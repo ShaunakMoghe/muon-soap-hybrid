@@ -1,0 +1,3 @@
+run134 no-rescale control seed0 1-GPU, weight snapshots @ HEAD
+variant: variants/train_gpt_cosmos_r0_norescale_seed0.py
+1 GPU, 3250 steps, CKPT_EVERY=250, CKPT_KEEP_LAST=100 (every checkpoint kept)

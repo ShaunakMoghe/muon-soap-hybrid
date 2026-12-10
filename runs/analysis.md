@@ -1155,13 +1155,58 @@ decay 0.0125 and 0.05 (R12), and how the gain changes with weight
 decay (R13; the steady-rate model says 1.48 : 1 : 0.56 at wd 0.0125 :
 0.025 : 0.05).
 
-The early mismatch has a candidate cause that is measured apart from
-the loss. Run 134 (the control, one GPU, weights saved every 250
-steps) gives the overlap of the weights at step K with the weights at
-step t, to set against the kernel (`runs/weight_memory_scratch.py`).
-If the early weights are overwritten faster than decay alone removes
-them, the early switches follow; if not, the early loss of the gain
-is the control catching up by learning. Queued, not run.
+The weights themselves (run 134, done 2026-12-10). The early mismatch
+had a candidate cause that can be measured apart from the loss: early
+weights might be overwritten faster than decay alone removes them.
+Run 134 is the unchanged control on one GPU, seed 0, with the weights
+saved every 250 steps (final loss 3.27462; the 8-GPU run of the same
+script ended at 3.27481, and the two are within 0.006 at every
+validation step from 250). `runs/weight_memory_scratch.py` compares each of the 72
+block matrices at step K with the same matrix at step t
+(`runs/weight_memory_run134_control_wmem.log`; means over matrices;
+the three matrix families are within 0.03 of the mean in cosine).
+To step 3000, the last checkpoint:
+
+| K | k(K, 3000) | cosine if passive | cosine measured | projection ρ |
+|---|---|---|---|---|
+| 250 | 0.157 | 0.126 | 0.358 | 0.450 |
+| 500 | 0.202 | 0.207 | 0.508 | 0.496 |
+| 1250 | 0.421 | 0.514 | 0.765 | 0.626 |
+| 2000 | 0.719 | 0.822 | 0.913 | 0.798 |
+
+"Passive" is the cosine between W_K and W_3000 if the updates after
+step K were orthogonal to W_K (k times the ratio of the norms). ρ is
+⟨W_3000, W_K⟩ / ⟨W_K, W_K⟩, which would equal k in that case.
+
+- The weights outlast the kernel. In all 66 pairs of checkpoints the
+  measured cosine is above the passive one and ρ is above k, by 0.21
+  to 0.29 for K up to 1250 and t = 3000: the updates after step K
+  keep writing along what was already there. The kernel is what
+  decay alone would leave, not a description of how the weights turn
+  over.
+- Early weights are not overwritten faster. Measured to step 3000,
+  the cosine exceeds the kernel by a factor of 2.5 at K = 500 and 1.8
+  at K = 1250. Interval by interval, the direction of the weights
+  turns over 1.3 times as fast as the kernel's clock in steps 250–500
+  and 0.8 times as fast in steps 500–750, then more and more slowly
+  (0.5 times in steps 1250–1500, 0.2 times in steps 2750–3000). So in
+  the window after the step-500 switch, where the gain goes about
+  three times faster than the kernel, the control's weights turn
+  over more slowly than the kernel.
+- The mean norm of the block matrices peaks at step 1250 (135.2). It
+  is 65% of the peak at step 250, 84% at step 500 and 82% at step
+  3000.
+
+Two readings follow. The early switches keep nothing because the
+control catches up by learning, not because the early weights are
+gone. And "forgotten on the weight-decay clock" cannot mean that the
+weights forget on it: they do not. If rule R14 confirms the clock, it
+is a statement about the difference an optimizer makes, the part
+that the other optimizer's updates do not re-supply. The run is the
+control throughout, one seed, and measures the weights of no switch
+run. Written before the run (`runs/predictions.md`): the weights
+would outlast the kernel (55%), which held, and the early weights
+would be overwritten faster (60%), which did not.
 
 Limits. After the fact; one lr and one weight decay; two seeds. The
 kernel is an identity for the weights. Applying it to a loss gain
@@ -1922,6 +1967,12 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   smaller than a steady-rate model says. One setting, two seeds, found
   after the runs: not a claim until runs 135–160 are in (rule R14,
   Sec. 2.10). The kernel itself is published (Sec. 8.8).
+- [measured, one run] The block weights outlast the weight-decay
+  kernel: the cosine between the weights at step K and at step 3000
+  is 0.358 / 0.508 / 0.765 for K = 250 / 500 / 1250, against 0.126 /
+  0.207 / 0.514 if the later updates were orthogonal to them, and the
+  early weights are not overwritten faster than the later ones (run
+  134: the control, 1 GPU, seed 0, weights every 250 steps).
 
 ## 10. Open questions
 
@@ -1975,8 +2026,9 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   the weight-decay clock, 1/(lr·wd) steps (Sec. 2.10). It fits the
   switches at step 1250 and not the earlier ones, which forget
   faster. Runs 147–156 test it at five more lr / weight-decay
-  settings (rule R14), and run 134 measures whether the weights
-  themselves turn over faster early on.
+  settings (rule R14). Run 134 shows that the weights themselves do
+  not turn over faster early on, so the early loss of the gain is
+  the control catching up by learning (Sec. 2.10).
 - The published COSMOS: its rank table has rank 32 ahead of Muon with
   no NorMuon step, where the track-3 variant with NorMuon off is
   0.0020 behind (Sec. 8.1). Does the published one-sided algorithm

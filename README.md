@@ -186,7 +186,11 @@ SinkSOAP switched off at step 1250 at five more lr / weight-decay
 settings. The last group tests whether the share of the gain that
 survives a switch-off follows the weight-decay kernel, which so far is
 an after-the-fact match at one setting (`runs/analysis.md` Sec. 2.10).
-One 1-GPU run saves the weights every 250 steps (run 134).
+Measured 2026-12-10 (run 134, the control on one GPU with its weights
+saved every 250 steps): the weights at step K stay far more present
+in the final weights than weight decay alone would leave (cosine
+0.51 / 0.77 from step 500 / 1250 to step 3000, against 0.21 / 0.51),
+and early weights are not overwritten faster than later ones.
 Open: the lr check leaves both optima at the edge of its grid, so a
 tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr and
 weight decay have not been varied (queued), and no arm was retuned

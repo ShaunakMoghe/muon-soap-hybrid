@@ -1293,9 +1293,9 @@ wasteful, fixable). FSDP all-gather model + width scaling table:
 Read on 2026-11-28 and 11-29, after runs 1–115 were analysed and after
 the rules for runs 116–129 were committed (`runs/lr_lazy_stats.py`); no
 rule or threshold was changed afterwards. Every number and quotation
-below was checked against the text of the version listed in Sec. 8.7,
-except in Sec. 8.8, which was added on 2026-12-10 from a search and
-is marked as not yet checked.
+below was checked against the text of the version listed in Sec. 8.7.
+Sec. 8.8 was added on 2026-12-10 and checked that day; it says which
+passages it could read only as a summary.
 "Converted" marks a loss difference computed here as the log of a
 perplexity ratio. "No paper was found" reports a search (2026-11-28,
 by query and by following citations), not a proof of absence.
@@ -1635,57 +1635,92 @@ not explained.
   Outperforms Adam, and How to Improve Muon", arXiv:2608.25990v1.
 - Mousse: Zhang et al., "Mousse: Rectifying the Geometry of Muon with
   Curvature-Aware Preconditioning", arXiv:2603.09697v2.
-- Sec. 8.8, found by search on 2026-12-10 and not yet read in full:
+- For Sec. 8.8, read on 2026-12-10 from the arXiv pages (the abstract
+  page where nothing else is said; an HTML page was read in part):
   Wang and Aitchison, "How to set AdamW's weight decay as you scale
   model and dataset size", arXiv:2405.13698; Straight to Zero: Bergsma
   et al., "Straight to Zero: Why Linearly Decaying the Learning Rate
-  to Zero Works Best for LLMs", arXiv:2502.15938; Bergsma et al.,
-  arXiv:2509.25380; Kosson et al., "Rotational Equilibrium: How Weight
-  Decay Balances Learning Across Neural Networks", arXiv:2305.17212;
-  Li, Lyu and Arora, "Reconciling Modern Deep Learning with
-  Traditional Optimization Analyses: The Intrinsic Learning Rate",
-  arXiv:2010.02916; Bordt et al., "How Much Can We Forget about Data
-  Contamination?", arXiv:2410.03249; AdEMAMix: Pagliardini et al.,
-  "The AdEMAMix Optimizer: Better, Faster, Older", arXiv:2409.03137;
-  Arefin et al., arXiv:2611.17876.
+  to Zero Works Best for LLMs", arXiv:2502.15938v2 (HTML, Sec. 1–3
+  and 6); Bergsma, Dey and Hestness, "Predicting Training
+  Re-evaluation Curves Enables Effective Data Curriculums for LLMs",
+  arXiv:2509.25380v2 (HTML, abstract and Sec. 1–3); Kosson et al.,
+  "Rotational Equilibrium: How Weight Decay Balances Learning Across
+  Neural Networks", arXiv:2305.17212; Li, Lyu and Arora, "Reconciling
+  Modern Deep Learning with Traditional Optimization Analyses: The
+  Intrinsic Learning Rate", arXiv:2010.02916; Bordt et al., "How Much
+  Can We Forget about Data Contamination?", arXiv:2410.03249v4 (HTML,
+  abstract and Sec. 5); AdEMAMix: Pagliardini et al., "The AdEMAMix
+  Optimizer: Better, Faster, Older", arXiv:2409.03137v2 (HTML, to
+  Sec. 3 and from App. C.1.7); Arefin et al., "Delayed Effects of
+  Temporary Weight Decay in Muon Pretraining", arXiv:2611.17876v1
+  (HTML, abstract and Sec. 1–5.2).
 - Read as abstracts only: AdaMuon (Si et al., arXiv:2507.11005;
   described above as in Frans et al. and the NorMuon paper); SWATS
   (Keskar and Socher, arXiv:1712.07628); Golatkar et al.,
   arXiv:1905.13277.
 
-### 8.8 The weight-decay time scale (searched 2026-12-10, not yet checked)
+### 8.8 The weight-decay time scale (searched and checked 2026-12-10)
 
-Unlike the rest of this section, this part has not been checked
-against the papers' text. It rests on a search on 2026-12-10 and on
-summaries of the papers; the statements attributed to them are to be
-verified before any of this is relied on.
+Added after the rest of this section. Each statement below was
+checked on 2026-12-10 against text retrieved from the paper's arXiv
+page (abstract or HTML, versions in Sec. 8.7); where a passage could
+be read only as a summary, that is said.
 
 Known. With decoupled weight decay the weights are a moving average
-of past updates with time scale 1/(lr·wd) (Wang and Aitchison),
-written out under an lr schedule as the per-step coefficients used in
-Sec. 2.10 (Straight to Zero). The same time scale governs how fast a
-normalized network reaches its equilibrium (Li, Lyu and Arora; Kosson
-et al.). The cumulative decay has also been used as a forgetting law,
-for training data: Bordt et al. bound how long contaminated examples
-can be remembered by Π(1 − lr_t·wd) and report that measured
-forgetting is faster than the bound, and a second paper by Bergsma et
-al. is reported to predict how much of a batch is retained from the
-same coefficients.
+of past updates: Wang and Aitchison show that "weights learned by
+AdamW can be understood as an exponential moving average (EMA) of
+recent updates", with a time scale that Bergsma, Dey and Hestness
+write as 1/(ηλ). Straight to Zero writes the average out under an lr
+schedule: the update of step i enters the weights at step t with
+coefficient c_{t,i} = α_i·Π_{j>i}(1 − α_j), where α_t = η_t·λ (its
+Eq. 5), and the initial weights with Π(1 − α_j). Bordt et al. write
+the same decomposition for AdamW (their Eq. 3 and 4) and call the
+product the cumulative weight decay. The identity of Sec. 2.10 is
+this one. Straight to Zero adds that the view "may not apply to
+approximate second order methods, such as Shampoo". The identity
+holds for any update, so what is open for a method of that family is
+whether the loss follows it. Li, Lyu and Arora conjecture, from
+experiments, that the number of steps a normalized network needs to
+reach equilibrium "scales as the inverse of the intrinsic learning
+rate", the product of lr and weight decay; Kosson et al. describe the
+steady state of weight norm and angular update that weight decay
+produces.
+
+Known as a forgetting law, for training data. Bordt et al. continue
+training a contaminated 124M model with AdamW at weight decay 0.1, 1,
+5 and 50 and find that "empirical forgetting occurs faster than the
+cumulative weight decay"; they hypothesize that forgetting is at
+least that fast, and note that weight decay is not necessary for it.
+Bergsma, Dey and Hestness score each training batch with the final
+weights (the training re-evaluation curve) and show that it "can be
+predicted in advance from AdamW's implicit EMA coefficients"; when
+lr, weight decay or batch size are swept "with matching timescales",
+the curves coincide. That is the collapse onto lr·wd that rule R14
+looks for, shown for data and not for an optimizer.
 
 Not found: the kernel applied to an optimizer's advantage, that is, a
 prediction of how much of a gain survives a switch-off, of what a
-switch-on earns, or of how the gain changes with lr and weight decay.
-Published switches report directions and no time scale: AdEMAMix
-(an earlier switch-on gains more; a switch-off ends between the two
-pure runs), River-Valley and Ephemeral Cost (Sec. 8.2). Arefin et al.
-apply weight decay for a window under Muon and report an effect that
-outlasts the window; with no decay afterwards their runs do not test
-forgetting.
+switch-on earns, or of how the gain changes with lr and weight
+decay. The published switches give no time scale: River-Valley and
+Ephemeral Cost (Sec. 8.2), and AdEMAMix, which switches from AdamW to
+AdEMAMix after 300k iterations (its App. C.1.9) and gives no formula
+for how fast the benefit appears. Its Sec. 4.1 and App. C.1.3, with
+switches at other steps and in the other direction, were read as a
+summary only. Arefin et al. apply weight decay for a window of Muon
+pre-training, with zero decay outside the window unless stated, and
+report: "Early decay leaves a persistent weight-norm deficit, which
+keeps relative steps larger after the intervention ends." For three
+schedules matched in total shrinkage D = −Σ log(1 − η_t·λ_t), "the
+magnitude of the final improvement more than doubles as the window
+lengthens from 700 to 3,564 updates". The cumulative decay alone
+does not set the outcome there.
 
-Two of these results caution against expecting the kernel to hold
-exactly: forgetting faster than the kernel (Bordt et al.), which is
-also what the switches at steps 250 and 500 show (Sec. 2.10), and
-effects that outlast an intervention (Arefin et al.).
+Two cautions for Sec. 2.10 follow. Forgetting can be faster than the
+kernel (Bordt et al.), which is what the switches at steps 250 and
+500 show. And two schedules with the same cumulative decay need not
+end in the same place (Arefin et al.), so equal lr·wd is a prediction
+to test and not an identity for the loss. The two cells of rule R14
+with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
 
 ## 9. Claim register
 

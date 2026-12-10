@@ -177,8 +177,8 @@ submission): the control and SinkSOAP at lr 0.028 and 0.056 (0.04 in
 every earlier run); and SinkSOAP started at step 500, with its
 eigenbases refreshed every step, every 10 steps and every 50 steps (2
 seeds each; findings above).
-Queued: nothing. Prepared and not submitted: the control and SinkSOAP
-at lr 0.08 (runs 130–133), with their rule (R8b) in
+Queued (2026-12-10): the control and SinkSOAP at lr 0.08 (runs
+130–133), with their rule (R8b, fixed before submission) in
 `runs/lr_lazy_stats.py`.
 Open: the lr check leaves both optima at the edge of its grid, so a
 tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr has

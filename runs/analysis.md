@@ -894,9 +894,9 @@ and T = 0.0070 (0.0062 / 0.0078). Both brackets are open: 0.056 beats
 0.04 by 0.0017 in each arm. The reading fixed in advance for a
 provisional outcome is to say nothing about the tuned gain until the
 bracket is closed, so no tuned gain is claimed here. The step the rule
-calls for is lr 0.08 for both arms. It is prepared as runs 130–133,
-with its rule (R8b, set before any of them ran) in
-`runs/lr_lazy_stats.py`, and has not been run.
+calls for is lr 0.08 for both arms. It is queued as runs 130–133
+(submitted 2026-12-10), with its rule (R8b, set on 2026-11-30, before
+submission) in `runs/lr_lazy_stats.py`.
 
 What the runs show without the rule (added after the runs):
 

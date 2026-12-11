@@ -1982,7 +1982,8 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   control without it.
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
-  does one appear at rank 512?
+  does one appear at rank 512? Not planned for the next round: the
+  NorMuon step stays on in every arm.
 - Step sizes or directions: SinkSOAP differs from Muon by damping the
   small singular directions (half of the difference on attention) and
   by changing directions (most of it on the MLP matrices, Sec. 2.5).
@@ -2008,7 +2009,13 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   is not a tuned comparison either. Queued 2026-12-10: lr 0.08 for
   both arms (runs 130–133); Muon at two more lrs and two more weight
   decays, and the control and SinkSOAP at two more weight decays
-  (runs 135–146 and 157–160, rules R11–R13, Sec. 2.10).
+  (runs 135–146 and 157–160, rules R11–R13, Sec. 2.10). Rank 512 has
+  only its base cell. Runs 161–170 (queued 2026-12-10, rule R15 in
+  `runs/rank512_tuning_stats.py`) give it the same six cells, so that
+  rank 512, SinkSOAP, the control and Muon are compared each at its
+  best cell. Rank 512 carries the fixed-norm rescale and the control
+  in that cross does not, which limits the rank-512-against-control
+  reading (first bullet).
 - Refresh against rank: a full-rank basis refreshed every 10 steps
   gains more per added millisecond than a low-rank subspace tracked
   every step (Sec. 2.9, descriptive). Where between a refresh every
@@ -2033,17 +2040,20 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   no NorMuon step, where the track-3 variant with NorMuon off is
   0.0020 behind (Sec. 8.1). Does the published one-sided algorithm
   beat Muon, and the control, in this harness? Does the control match
-  it in the paper's LLaMA-130M setting?
+  it in the paper's LLaMA-130M setting? Not planned for the next
+  round.
 - Unequal ranks: the 768-wide side of the MLP matrices gives the most
   gain per unit of cost. How far does a high short-side rank with a low
   long-side rank get towards uniform rank 512?
 - Larger scale: the added milliseconds are fixed per step, so a model
   with a slower forward/backward pass shrinks their share. Does the
   rank gain hold, and does it start paying for itself, past 124M
-  parameters?
+  parameters? Planned next, once rank 512 and SinkSOAP are tuned at
+  124M: a 350M model, with the step-time comparison made there.
 - NS6 tolerance: the rank-0 control at 6 iterations, and
   spectral-norm Muon at full length (Sec. 2.3).
-- COSMOS hyperparameters (lr=0.04/wd=0.025) are untuned.
+- COSMOS hyperparameters (lr=0.04/wd=0.025) are untuned. For rank
+  512 the lr / weight-decay cross is queued (runs 161–170).
 - SOAP-QR spread mechanism: the low-rank-Gram hypothesis needs the
   decisive battery (tolerance-quantized sort, deterministic rerun,
   autotune check).

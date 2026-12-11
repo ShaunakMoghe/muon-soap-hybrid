@@ -129,6 +129,7 @@ Headline findings (runs 1–129; caveats in `runs/analysis.md`):
   (optimizer-state model), `curves.png`, `sbatch/` (batch scripts +
   job outputs; smoke checks under `sbatch/smoke/`), per-run dirs.
   `parse_results.py` reads the 8-GPU logs into one table;
+  `rank512_tuning_stats.py` applies the pre-set rule of runs 161–170;
   `attribution_stats.py` and `rank_normuon_stats.py` print the
   seed-paired statistics; `lead_over_training_scratch.py` and the
   `update_geometry_*` scripts are the descriptive analyses of
@@ -191,9 +192,17 @@ saved every 250 steps): the weights at step K stay far more present
 in the final weights than weight decay alone would leave (cosine
 0.51 / 0.77 from step 500 / 1250 to step 3000, against 0.21 / 0.51),
 and early weights are not overwritten faster than later ones.
+Queued (2026-12-10, rule R15 in `runs/rank512_tuning_stats.py`, fixed
+before submission): rank 512 at lr 0.028, 0.056 and 0.08 and at weight
+decay 0.0125 and 0.05 (runs 161–170), the cells the control and
+SinkSOAP have, so that rank 512, SinkSOAP, the control and Muon are
+compared each at its best cell.
+Next: once rank 512 and SinkSOAP are tuned at 124M, a 350M model, with
+the step-time comparison made there.
 Open: the lr check leaves both optima at the edge of its grid, so a
 tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr and
-weight decay have not been varied (queued), and no arm was retuned
+weight decay have not been varied (queued), rank 512 has been run at
+one lr and weight decay (queued), and no arm was retuned
 for 6500 steps. Cadences
 between a refresh every step and every 10, a slower Gram EMA, and the
 state and communication cost of a lazily refreshed full-rank basis.
@@ -201,9 +210,10 @@ What the fixed-norm rescale costs the
 higher-rank arms, which share it; which steps of training the
 curvature pays for, and why the early part is forgotten; whether the
 step-size part or the direction part of the SinkSOAP update carries
-its gain. Per-cell lr tuning for the NorMuon-off cells; unequal ranks
+its gain. Unequal ranks
 on the two sides of the MLP matrices; the rank-0 control at 6
-Newton-Schulz iterations; the published one-sided COSMOS algorithm in
-this harness, and the switches under a constant lr (both from the
-related-work reading, `runs/analysis.md` Sec. 8); a larger model (on
-hold until the 124M picture is settled).
+Newton-Schulz iterations; the switches under a constant lr (from the
+related-work reading, `runs/analysis.md` Sec. 8). Not planned for the
+next round: per-cell lr tuning for the NorMuon-off cells (the NorMuon
+step stays on in every arm) and the published one-sided COSMOS
+algorithm in this harness.

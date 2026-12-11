@@ -694,6 +694,29 @@ def test_sources_1210():
     print(f"sources (2026-12-10 batch): {n} new scripts differ from their base only in the block-matrix lr or weight decay")
 
 
+# ---------------------------------------------------------------------------
+# Rank-512 tuning (runs 161-170): the track-3 COSMOS variant at rank 512 over
+# the same lr / weight-decay cross as the control and SinkSOAP. Constants only.
+# ---------------------------------------------------------------------------
+NEW_R512 = dict(WD_NEW, lr028="lr=0.028, weight_decay=0.025)", lr056="lr=0.056, weight_decay=0.025)",
+                lr080="lr=0.08, weight_decay=0.025)")
+
+
+def test_sources_r512():
+    """Rank-512 tuning: each new script = cosmos_r512 with the one optimizer-constant line changed."""
+    n = 0
+    for tag, new in NEW_R512.items():
+        for s in (0, 1):
+            got = code_changes(f"{V}cosmos_r512_seed{s}.py", f"{V}cosmos_r512_{tag}_seed{s}.py")
+            assert got == (LR_OLD, [new]), (tag, s, got)
+            # the same optimizer line as SinkSOAP's script at that lr / weight decay
+            ref = code_changes(f"{V}sinksoap_seed{s}.py", f"{V}sinksoap_{tag}_seed{s}.py")
+            assert ref == got, (tag, s, ref, got)
+            n += 1
+    assert n == 10, n
+    print(f"sources (rank-512 tuning): {n} new scripts differ from cosmos_r512 only in the block-matrix lr or weight decay")
+
+
 def test_lazy(sink, on500, lazy, k_file, ctl):
     """Lazy refresh: eigenbases recomputed every REFRESH_EVERY steps of the window, reused in between."""
     keys = ("CURVATURE_FROM", "CURVATURE_UNTIL", "GRAM_WARMUP")
@@ -840,6 +863,7 @@ def main():
         test_lazy(sink, on500, load(V + f"sinksoap_on500_lazy{k}_seed0.py"), k, ctl)
     test_sources_1130()
     test_sources_1210()
+    test_sources_r512()
     print("VARIANT_MATH_OK")
 
 

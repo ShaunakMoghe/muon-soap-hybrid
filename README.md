@@ -52,14 +52,16 @@ Headline findings (runs 1–129; caveats in `runs/analysis.md`):
   Muon is the same at both lengths (0.010), with more of it coming
   from the cheap part: the NorMuon step and the lr/wd. No arm's lr/wd
   was retuned for the longer schedule.
-- The full-rank gain is the same at three learning rates (pre-set
-  rule, 2 seeds). With the control and SinkSOAP both at lr 0.028, 0.04
-  or 0.056, SinkSOAP ends 0.0061, 0.0070 and 0.0070 lower. Both arms
-  end lowest at 0.056, the edge of the grid and 0.0017 below 0.04, the
-  lr of every earlier run. The pre-set verdict, "gain survives", is
-  therefore provisional until both arms have run at lr 0.08. The
-  early lead does depend on the lr (0.076 at step 125 at lr 0.028,
-  none at lr 0.056); the final gain does not.
+- The full-rank gain survives tuning the learning rate of each arm
+  (pre-set rule, 2 seeds, weight decay fixed). With the control and
+  SinkSOAP both at lr 0.028, 0.04, 0.056 or 0.08, SinkSOAP ends
+  0.0061, 0.0070, 0.0070 and 0.0065 lower. Both arms end lowest at
+  0.056: 0.0017 below 0.04, the lr of every earlier run, and 0.0025
+  (control) and 0.0031 (SinkSOAP) below 0.08. With each arm at its
+  best lr the gain is 0.0070, and the pre-set verdict, "gain
+  survives", is final. The early lead does depend on the lr (0.076
+  ahead at step 125 at lr 0.028, none at lr 0.056, 0.045 behind at lr
+  0.08); the final gain does not.
 - SinkSOAP is not needed for the first 500 steps, and its eigenbasis
   has to be fresh (pre-set rules, 2 seeds). The control's update to
   step 500 and SinkSOAP afterwards keeps 98% of the gain. With the
@@ -178,11 +180,14 @@ submission): the control and SinkSOAP at lr 0.028 and 0.056 (0.04 in
 every earlier run); and SinkSOAP started at step 500, with its
 eigenbases refreshed every step, every 10 steps and every 50 steps (2
 seeds each; findings above).
-Queued (2026-12-10), rules fixed before submission: the control and
-SinkSOAP at lr 0.08 (runs 130–133, rule R8b in
-`runs/lr_lazy_stats.py`); and runs 135–160 (rules R11–R14 in
-`runs/forgetting_stats.py`): Muon at two more lrs and two more weight
-decays, the control and SinkSOAP at two more weight decays, and
+Measured 2026-12-13 (runs 130–133, rule R8b in
+`runs/lr_lazy_stats.py`, fixed before submission): the control and
+SinkSOAP at lr 0.08. Both end higher than at lr 0.056, which closes
+the lr bracket of both arms (finding above).
+Queued (2026-12-10), rules fixed before submission: runs 135–160
+(rules R11–R14 in `runs/forgetting_stats.py`): Muon at two more lrs
+and two more weight decays, the control and SinkSOAP at two more
+weight decays, and
 SinkSOAP switched off at step 1250 at five more lr / weight-decay
 settings. The last group tests whether the share of the gain that
 survives a switch-off follows the weight-decay kernel, which so far is
@@ -199,9 +204,8 @@ SinkSOAP have, so that rank 512, SinkSOAP, the control and Muon are
 compared each at its best cell.
 Next: once rank 512 and SinkSOAP are tuned at 124M, a 350M model, with
 the step-time comparison made there.
-Open: the lr check leaves both optima at the edge of its grid, so a
-tuned gain awaits lr 0.08 for the control and SinkSOAP; Muon's lr and
-weight decay have not been varied (queued), rank 512 has been run at
+Open: the weight decay of the control and SinkSOAP, and Muon's lr and
+weight decay, have not been varied (queued), rank 512 has been run at
 one lr and weight decay (queued), and no arm was retuned
 for 6500 steps. Cadences
 between a refresh every step and every 10, a slower Gram EMA, and the

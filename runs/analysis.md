@@ -4,8 +4,8 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-11-30 (runs
-1–129; related work in Sec. 8).
+and provenance: `method_notes.md`. Last updated 2026-12-13 (runs
+1–160; related work in Sec. 8).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -30,6 +30,11 @@ seeds). With SinkSOAP switched off at step 250 or 500 the run ends
 level with the control; switched off at step 1250 it keeps 36% of the
 gain, and switched on at step 1250 it reaches 68%. From step 1000 on,
 SinkSOAP sits a near-constant 0.007–0.010 in loss below the control.
+How much is kept is not set by weight decay (Sec. 2.10; pre-set rule,
+2 seeds, verdict unresolved). The 36% is close to what decay alone
+leaves of the weights written by step 1250 (42%), but at five other
+lr / weight-decay settings the same switch-off keeps 22% to 47% where
+decay alone would leave 17% to 64%, and the two do not move together.
 
 The gain does not scale with the length of the run (Sec. 2.7; pre-set
 rule, 2 seeds). At 6500 steps SinkSOAP's lead over the control is 75
@@ -37,12 +42,15 @@ steps against 57 at 3250 steps, 1.30 times for twice the steps, and
 the loss gap at the end is smaller, 0.0052 against 0.0070. The
 control's own gain over Muon grows instead, from 0.0034 to 0.0046.
 
-The gain survives tuning the learning rate of each arm (Sec. 2.8;
-pre-set rule, 2 seeds, weight decay fixed): SinkSOAP ends 0.0061,
-0.0070, 0.0070 and 0.0065 below the control at lr 0.028, 0.04, 0.056
-and 0.08. Both arms end lowest at 0.056 and 0.0025 to 0.0031 higher
-at 0.08, so each arm's best lr lies inside the grid, and the pre-set
-verdict, "gain survives" with a tuned gain of 0.0070, is final.
+The gain survives tuning the learning rate and the weight decay of
+each arm, and the control beats tuned Muon (Sec. 2.8 and 2.11; pre-set
+rules, 2 seeds, a cross of six lr / weight-decay cells per arm).
+Muon's own setting is its best cell. The control and SinkSOAP are both
+best at lr 0.056 and weight decay 0.025. Best cell against best cell,
+SinkSOAP ends 0.0070 below the control and the control 0.0051 below
+Muon. At the same cell SinkSOAP's gain over the control is 0.0061 to
+0.0074 in all six, no more spread than two seeds give. The weight
+decay was varied at lr 0.04, not at the best lr.
 
 SinkSOAP is not needed for the first 500 steps, and its eigenbasis has
 to be fresh (Sec. 2.9; pre-set rules, 2 seeds). Started at step 500 it
@@ -903,8 +911,9 @@ control ends 0.0025 above its value at 0.056 (0.0030 / 0.0021 at the
 two seeds) and SinkSOAP 0.0031 above (0.0023 / 0.0038). Each arm's
 best lr of the four is 0.056, both brackets are closed, and T = 0.0070
 (0.0062 / 0.0078), the gain at lr 0.056. This is tuned for the lr
-only, on a grid whose steps are a factor of 1.4; the weight decay of
-each arm is queued (rule R12, Sec. 2.10).
+only, on a grid whose steps are a factor of 1.4. The weight decay of
+each arm was varied afterwards and leaves the best cell, and T, where
+they are (rule R12, Sec. 2.11).
 
 What the runs show without the rule (added after the runs):
 
@@ -951,9 +960,11 @@ Control − SinkSOAP at the same lr, mean of seeds 0/1:
 | lr 0.056 | −0.0058 | +0.0194 | +0.0119 | +0.0100 | +0.0086 | +0.0078 | +0.0075 | +0.0072 | +0.0070 |
 | lr 0.08 | −0.0452 | −0.0018 | +0.0047 | +0.0057 | +0.0054 | +0.0072 | +0.0069 | +0.0068 | +0.0065 |
 
-Against Muon at its own lr/wd, which was not varied, the control at
-lr 0.056 is 0.0051 ahead (0.0034 at lr 0.04) and SinkSOAP 0.0121
-(0.0104). These are not tuned comparisons: Muon's lr was not swept.
+Against Muon at its own lr/wd the control at lr 0.056 is 0.0051 ahead
+(0.0034 at lr 0.04) and SinkSOAP 0.0121 (0.0104). Muon's lr and weight
+decay had not been varied when these runs were made. They have been
+since, and its own setting is its best cell, so these are the tuned
+comparisons (Sec. 2.11).
 
 Limits. Two seeds per cell. Four lrs a factor of 1.4 apart: each
 arm's best lr is known only to lie between 0.04 and 0.08, and the best
@@ -961,10 +972,10 @@ cell is picked on the same two seeds that give T. The weight-decay
 coefficient is fixed, and the update multiplies the weights by
 1 − lr × wd, so the decay applied per step moves with the lr (0.0007,
 0.0010, 0.0014 and 0.0020 at the peak lr of the four settings): the
-check does not separate step size from decay. Muon's lr was not
-varied, and the 6500-step runs of Sec. 2.7 were not retuned. A single
-checkpoint of one run is good to about ±0.002 (Sec. 2.7), so the
-tables over training show shape, not small differences.
+check does not separate step size from decay (the weight decay is
+varied in Sec. 2.11). The 6500-step runs of Sec. 2.7 were not
+retuned. A single checkpoint of one run is good to about ±0.002 (Sec.
+2.7), so the tables over training show shape, not small differences.
 
 ### 2.9 SinkSOAP from step 500, and a lazily refreshed eigenbasis (runs 124–129)
 
@@ -1081,13 +1092,17 @@ all matrices refresh on the same step. The control and SinkSOAP
 references at seed 0 ran on the other node, which changes step time
 and not the procedure.
 
-### 2.10 Are the switch results a weight-decay clock? (after the fact; test queued as runs 135–160)
+### 2.10 Are the switch results a weight-decay clock? (found after the fact; tested by runs 139–156)
 
-Found on 2026-12-10, after runs 97–129 were analysed. Nothing in this
-section was predicted. The rules for the runs that test it (R11–R14,
-`runs/forgetting_stats.py`) were committed before those runs were
-submitted; the numbers below are printed by the last section of that
-script.
+Found on 2026-12-10, after runs 97–129 were analysed: at the base
+setting the switch results sit close to the weight-decay kernel. That
+part was not predicted. The rules for the runs that test it (R13 and
+R14, `runs/forgetting_stats.py`) were committed before those runs
+were submitted, and every number below is printed by that script. The
+test, done on 2026-12-13, came out against the clock: the share kept
+after the step-1250 switch-off does not move with lr × wd as the
+kernel says, and the gain does not grow as the weight decay falls
+("The test" below).
 
 The identity. Every arm updates a block matrix as
 W ← (1 − lr_t·wd)·W − lr_t·U_t, with lr_t the scheduled lr (flat to
@@ -1104,8 +1119,8 @@ average over the updates, with time scale 1/(lr·wd) (Sec. 8.8). The
 question here is narrower: is the loss gain of the full-rank method
 forgotten on the same clock?
 
-What matches, with no fitted number (two seeds per arm, per-seed
-values in brackets):
+What matches at the base setting, lr 0.04 and wd 0.025, with no
+fitted number (two seeds per arm, per-seed values in brackets):
 
 | | share of the SinkSOAP gain | kernel |
 |---|---|---|
@@ -1131,7 +1146,7 @@ values in brackets):
   0.0061 / 0.0070 / 0.0070; 1 − k(0) = 0.77 / 0.88 / 0.95). The
   fourth lr, run later, does not continue it (below).
 
-What does not match:
+What does not match at the base setting:
 
 - The early switches. Switched off at step 250 or 500 the run keeps
   nothing (−0.04 and 0.00) where the kernel says 0.16 and 0.20. After
@@ -1150,10 +1165,10 @@ What does not match:
   between seeds in the four cells), and lr 0.08 is past the best lr of
   both arms.
 
-Reading, to be tested. Past the first several hundred steps, what an
-optimizer gained before step K is worth about k(K) of itself at the
-end, so a costly optimizer is paid for its last 1/(lr·wd) or so
-steps. One lr and one weight decay cannot tell this from a
+The reading that was tested. Past the first several hundred steps,
+what an optimizer gained before step K is worth about k(K) of itself
+at the end, so a costly optimizer is paid for its last 1/(lr·wd) or
+so steps. One lr and one weight decay cannot tell this from a
 coincidence, or from a clock set by where training is. The kernel
 depends on lr·wd only, so moving them moves the prediction. For the
 step-1250 switch-off it is 0.64 at wd 0.0125 and 0.17 at wd 0.05 (lr
@@ -1162,24 +1177,90 @@ if the step alone sets the share, it is 0.36 in every cell. A
 stricter form, in which the gain is still building at the switch,
 says 0.45 and 0.16, and 0.40 / 0.25 / 0.16.
 
-Runs 147–156 are these five cells, two seeds each, with the control
-and SinkSOAP at the two new weight decays as references (runs
-139–146; the lr references are runs 116–123 and 130–133). Rule R14,
-fixed in advance: with d_wd the share at wd 0.0125 minus the share at
-wd 0.05, and d_lr the share at lr 0.028 minus the share at lr 0.08,
-"weight-decay clock" needs d_wd ≥ 0.20 and d_lr ≥ 0.15, and "phase
-clock" needs both within ±0.10. The rule also states its power in
-advance. With two seeds it can show the clock (in about nine of ten
-repeats if the kernel holds as written, a little over half under the
-stricter form) and cannot by itself show its absence; a third seed
-after an unresolved outcome is allowed for in the rule.
+The test (runs 147–156, 2026-12-13, node 014-23-0). These five cells,
+two seeds each: SinkSOAP to step 1250 and the control's update
+afterwards, with the control and SinkSOAP at the same cell as
+references (runs 139–146 at the two new weight decays, Sec. 2.11;
+runs 116–123 and 130–133 at the lrs, Sec. 2.8). The share kept is the
+control minus the switch-off run, over the control minus SinkSOAP,
+on seed-mean final losses. Rule R14, fixed in advance: with d_wd the
+share at wd 0.0125 minus the share at wd 0.05, and d_lr the share at
+lr 0.028 minus the share at lr 0.08, "weight-decay clock" needs d_wd
+≥ 0.20 and d_lr ≥ 0.15, and "phase clock" needs both within ±0.10.
+The rule also states its power in advance: a contrast has a standard
+deviation of 0.13 to 0.17 with two seeds, so the batch could show the
+clock (in about nine of ten repeats if the kernel holds as written, a
+little over half under the stricter form) and could not by itself
+show its absence.
 
-The same batch closes the tuning brackets that Sec. 2.8 left open:
-Muon at lr 0.0175 and 0.035 and at weight decay 0.025 and 0.1 (runs
-135–138 and 157–160, rule R11), the control and SinkSOAP at weight
-decay 0.0125 and 0.05 (R12), and how the gain changes with weight
-decay (R13; the steady-rate model says 1.48 : 1 : 0.56 at wd 0.0125 :
-0.025 : 0.05).
+| cell (lr, wd) | control − SinkSOAP | control − switch-off run | share kept (seed 0 / 1) | kernel | stricter form |
+|---|---|---|---|---|---|
+| 0.04, 0.025 (runs 101/102, earlier) | 0.0070 | 0.0025 | 0.36 (0.35 / 0.38) | 0.42 | 0.33 |
+| 0.04, 0.0125 | 0.0061 | 0.0013 | 0.22 (0.32 / 0.10) | 0.64 | 0.45 |
+| 0.04, 0.05 | 0.0074 | 0.0030 | 0.41 (0.42 / 0.39) | 0.17 | 0.16 |
+| 0.028, 0.025 | 0.0061 | 0.0026 | 0.42 (0.43 / 0.42) | 0.54 | 0.40 |
+| 0.056, 0.025 | 0.0070 | 0.0033 | 0.47 (0.41 / 0.52) | 0.29 | 0.25 |
+| 0.08, 0.025 | 0.0065 | 0.0028 | 0.43 (0.39 / 0.47) | 0.17 | 0.16 |
+
+Outcome: unresolved by the rule, and against the clock. d_wd = −0.19,
+where the kernel says +0.47 and the stricter form +0.30; d_lr = 0.00,
+where they say +0.37 and +0.24. "Weight-decay clock" is not met by
+either contrast. "Phase clock" is not met either, because d_wd lies
+outside ±0.10, so the pre-set verdict is "unresolved". No cell is
+void (every control − SinkSOAP gap is above 0.0030), and every
+switch-off run passes the check set in advance: before the switch it
+is within 0.0076 of the SinkSOAP run of its seed at steps 250–1250
+(band 0.012).
+
+What the numbers say beyond the verdict (added after the runs):
+
+- The kernel's contrasts are far off. In the standard deviations
+  stated in advance, d_wd is 3.9 to 5.1 from the kernel's value and
+  2.8 to 3.7 from the stricter form's; d_lr is 2.2 to 2.8 and 1.5 to
+  1.9. One of the five new cells is within 0.15 of the kernel's share
+  and one of the stricter form's (lr 0.028 both times); all five are
+  within 0.15 of 0.36.
+- The share does not track lr·wd. The two cells with the same lr·wd,
+  (0.08, 0.025) and (0.04, 0.05), agree at 0.43 and 0.41, but so do
+  the cells at lr 0.028 and 0.08 (0.42 and 0.43), whose lr·wd differs
+  by a factor of 2.9.
+- In loss, the switch-off run ends 0.0025 to 0.0033 below the control
+  in five cells and 0.0013 below at wd 0.0125, where the seeds
+  disagree (0.0021 / 0.0006). The one cell that stands apart moves
+  the opposite way from the clock: with half the weight decay, less
+  of the gain is kept. With two seeds this is not established: d_wd
+  is 1.1 to 1.5 of the standard deviations stated in advance from
+  zero. The six seed pairs themselves, this cell's included, spread
+  less than that (about 0.05 for a two-seed share), which would put
+  it at 2.5.
+- Over training the share falls in the same way in every cell (table
+  below): by step 2750 it is 0.26 to 0.51, where the kernel runs from
+  0.19 to 0.66. A share at a single checkpoint is uncertain by about
+  0.2.
+
+Share of SinkSOAP's gap to the control at the same step, seed mean,
+with the kernel k(1250, t) in brackets:
+
+| cell (lr, wd) | step 1750 | 2250 | 2750 | 3250 |
+|---|---|---|---|---|
+| 0.04, 0.025 | 0.76 (0.68) | 0.57 (0.52) | 0.42 (0.44) | 0.36 (0.41) |
+| 0.04, 0.0125 | 0.82 (0.82) | 0.55 (0.72) | 0.33 (0.66) | 0.22 (0.64) |
+| 0.04, 0.05 | 0.68 (0.46) | 0.49 (0.27) | 0.35 (0.19) | 0.41 (0.17) |
+| 0.028, 0.025 | 0.92 (0.76) | 0.75 (0.63) | 0.51 (0.56) | 0.42 (0.54) |
+| 0.056, 0.025 | 0.61 (0.58) | 0.61 (0.40) | 0.43 (0.32) | 0.47 (0.29) |
+| 0.08, 0.025 | 0.49 (0.46) | 0.45 (0.27) | 0.26 (0.19) | 0.43 (0.17) |
+
+The gain against weight decay (rule R13, runs 139–146). A gain stored
+at a steady rate and forgotten with k would scale as (1 − k(0)) / wd:
+1.48 : 1 : 0.56 at wd 0.0125 : 0.025 : 0.05, a ratio rho of 2.65
+between the outer two. "Gain follows 1/wd" needed rho ≥ 1.8 with the
+gain falling as wd rises, and "gain flat" 0.8 ≤ rho ≤ 1.25. The gain
+is 0.0061 / 0.0070 / 0.0074 (Sec. 2.11) and rho = 0.82: gain flat.
+
+A third seed in every cell, which the rule allows after "unresolved",
+has not been run. It could turn the verdict into "phase clock" and
+hardly into "weight-decay clock": for that the third seed would have
+to show contrasts of about +1.0 and +0.45 by itself.
 
 The weights themselves (run 134, done 2026-12-10). The early mismatch
 had a candidate cause that can be measured apart from the loss: early
@@ -1226,18 +1307,150 @@ step K were orthogonal to W_K (k times the ratio of the norms). ρ is
 Two readings follow. The early switches keep nothing because the
 control catches up by learning, not because the early weights are
 gone. And "forgotten on the weight-decay clock" cannot mean that the
-weights forget on it: they do not. If rule R14 confirms the clock, it
-is a statement about the difference an optimizer makes, the part
-that the other optimizer's updates do not re-supply. The run is the
-control throughout, one seed, and measures the weights of no switch
-run. Written before the run (`runs/predictions.md`): the weights
-would outlast the kernel (55%), which held, and the early weights
-would be overwritten faster (60%), which did not.
+weights forget on it: they do not. Rule R14 was run after this
+measurement and did not confirm the clock for the gain either. The
+run is the control throughout, one seed, and measures the weights of
+no switch run. Written before the run (`runs/predictions.md`): the
+weights would outlast the kernel (55%), which held, and the early
+weights would be overwritten faster (60%), which did not.
 
-Limits. After the fact; one lr and one weight decay; two seeds. The
-kernel is an identity for the weights. Applying it to a loss gain
-assumes that the gain is carried, linearly, by what each update
-wrote; the additivity above is the only support for that so far.
+Where this leaves the section. The match at lr 0.04 and wd 0.025 does
+not carry over to other settings, so it is read as a coincidence of
+that setting: an optimizer's gain is not forgotten on the weight-decay
+clock, and "a costly optimizer is paid for its last 1/(lr·wd) steps"
+is not supported. What the six cells do share is the size of the two
+parts. SinkSOAP to step 1250 leaves 0.0013 to 0.0033 at the end, and
+SinkSOAP throughout ends another 0.0035 to 0.0047 lower. That the two
+parts add up was measured at the base setting only. What sets how
+much of an early gain is kept is open again (Sec. 10).
+
+Limits. Two seeds per cell, and a verdict of "unresolved": the runs
+put the kernel's contrasts far from what was measured (the stricter
+form's lr contrast less clearly) and do not show that the share is
+the same in every cell. One switch step (1250), one model, 3250
+steps. The kernel is an identity for the weights; applying it to a
+loss gain assumed that the gain is carried, linearly, by what each
+update wrote.
+
+### 2.11 Weight decay, and Muon's own brackets: each arm at its best cell (runs 135–146 and 157–160)
+
+Seeds 0/1, 8 GPUs, 3250 steps, node 014-23-0, 2026-12-13. Each script
+is its base with one optimizer constant changed (source check in
+`research_stack/test_variant_math_cpu.py`). The control and SinkSOAP
+at weight decay 0.0125 and 0.05 (lr 0.04; runs 139–146), and Muon at
+lr 0.0175 and 0.035 (wd 0.05; runs 135–138) and at weight decay 0.025
+and 0.1 (lr 0.025; runs 157–160). With Sec. 2.8 each arm now has a
+cross of six cells: its lr at 0.7, 1 and 1.4 times its own setting
+and its weight decay at 0.5, 1 and 2 times, the control and SinkSOAP
+also at twice their lr; Muon's sixth cell is the control's setting
+(runs 39/40). Rules R11 and R12 were fixed before submission
+(`runs/forgetting_stats.py`, committed 2026-12-10).
+
+| final val loss, seed 0 / 1 (mean) | control | SinkSOAP | control − SinkSOAP |
+|---|---|---|---|
+| lr 0.04, wd 0.0125 | 3.27929 / 3.28029 (3.27979) | 3.27267 / 3.27476 (3.27372) | 0.00662 / 0.00553 (0.0061) |
+| lr 0.04, wd 0.025 | 3.27481 / 3.27605 (3.27543) | 3.26705 / 3.26982 (3.26844) | 0.00776 / 0.00623 (0.0070) |
+| lr 0.04, wd 0.05 | 3.27759 / 3.27898 (3.27828) | 3.26997 / 3.27172 (3.27085) | 0.00762 / 0.00726 (0.0074) |
+
+The three other lrs, at wd 0.025, are in the table of Sec. 2.8.
+
+| Muon, final val loss, seed 0 / 1 (mean) | | minus its own setting |
+|---|---|---|
+| lr 0.0175, wd 0.05 | 3.28177 / 3.28297 (3.28237) | +0.0035 |
+| lr 0.025, wd 0.05 (its own; runs 22/24) | 3.27790 / 3.27978 (3.27884) | |
+| lr 0.035, wd 0.05 | 3.28085 / 3.28170 (3.28127) | +0.0024 |
+| lr 0.025, wd 0.025 | 3.28074 / 3.28308 (3.28191) | +0.0031 |
+| lr 0.025, wd 0.1 | 3.28499 / 3.28704 (3.28601) | +0.0072 |
+| lr 0.04, wd 0.025 (the control's; runs 39/40) | 3.27934 / 3.28142 (3.28038) | +0.0015 |
+
+The rules. R11: Muon's lr bracket is closed if its best lr of three
+at wd 0.05 is 0.025, or the best edge beats 0.025 by less than
+0.0010; its weight-decay bracket likewise at lr 0.025. M* is Muon's
+lowest seed-mean final over its six cells. R12: D* and S* are the
+lowest seed-mean finals of the control and of SinkSOAP over their six
+cells; an arm's weight-decay bracket is closed if its best wd at lr
+0.04 is 0.025 or the best edge beats 0.025 by less than 0.0010, and
+its lr bracket is read as in rule R8b. T2 = D* − S*, with the
+thresholds of rule R8 ("gain survives" if T2 ≥ 0.0050 and the same
+difference is ≥ 0.0030 at both seeds; "gain is tuning" if T2 ≤
+0.0020). T_M = M* − D*: "control beats tuned Muon" if T_M ≥ 0.0020
+and ≥ 0.0010 at both seeds; "no gain" if T_M ≤ 0.0005. A verdict is
+provisional while a bracket it rests on is open.
+
+Outcome. Every bracket is closed, and both verdicts stand:
+
+- Muon's own setting is its best cell. Each of its four neighbours
+  ends 0.0024 to 0.0072 higher, and the control's setting 0.0015
+  higher. M* = 3.27884.
+- The control and SinkSOAP are both best at weight decay 0.025 of the
+  three: half of it costs 0.0044 and 0.0053, twice it 0.0029 and
+  0.0024. Their best cell of six is lr 0.056 / wd 0.025 for both: D*
+  = 3.27372, S* = 3.26672.
+- T2 = 0.0070 (0.0062 / 0.0078 at the two seeds): gain survives. The
+  best cells are those of Sec. 2.8, so the number is the same.
+- T_M = 0.0051 (0.0045 / 0.0057): control beats tuned Muon. Muon's
+  best against SinkSOAP's best is 0.0121 (0.0107 / 0.0135), printed
+  by the rule without a verdict.
+
+What the runs show without the rule (added after the runs):
+
+- The gain does not depend on the cell. At the same lr and weight
+  decay SinkSOAP ends 0.0061 to 0.0074 below the control in all six
+  cells, and lower at each of the 12 seed pairs (0.0055 to 0.0078).
+  The six cell gains have a standard deviation of 0.0006, which is
+  what the seed pairs give for one cell's two-seed gain (0.0006).
+  Over the same cells the control's own final loss moves by 0.0061
+  and SinkSOAP's by 0.0070.
+- Over training, less weight decay acts like a lower lr (table
+  below): the run is ahead for most of its length, by 0.02 from step
+  1000 to 2000, and behind at the end. With more weight decay it is
+  0.04 behind mid-run and ends 0.0024 to 0.0029 behind. Both arms
+  move alike.
+- Muon reaches 3.28 in none of its eight new runs. The control
+  reaches it at step 3225 at wd 0.05 (both seeds) and at one seed of
+  wd 0.0125 (3225; the other ends at 3.28029), against 3175 / 3175 at
+  wd 0.025; SinkSOAP at 3125 / 3150 at wd 0.0125 and 3150 / 3175 at
+  wd 0.05, against 3100 / 3125 at wd 0.025.
+
+Val loss at weight decay w minus the same arm at wd 0.025 (lr 0.04;
+for Muon, the cell minus its own setting), mean of seeds 0/1:
+
+| step | 125 | 500 | 1000 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|
+| control, wd 0.0125 | −0.0016 | −0.0099 | −0.0182 | −0.0216 | −0.0194 | −0.0136 | −0.0014 | +0.0044 |
+| control, wd 0.05 | −0.0085 | +0.0206 | +0.0426 | +0.0434 | +0.0411 | +0.0318 | +0.0129 | +0.0029 |
+| SinkSOAP, wd 0.0125 | +0.0050 | −0.0073 | −0.0192 | −0.0212 | −0.0195 | −0.0133 | −0.0005 | +0.0053 |
+| SinkSOAP, wd 0.05 | −0.0102 | +0.0230 | +0.0392 | +0.0426 | +0.0404 | +0.0313 | +0.0125 | +0.0024 |
+| Muon, lr 0.0175 | −0.0087 | −0.0090 | −0.0153 | −0.0149 | −0.0145 | −0.0097 | −0.0009 | +0.0035 |
+| Muon, lr 0.035 | +0.0355 | +0.0163 | +0.0276 | +0.0256 | +0.0233 | +0.0176 | +0.0079 | +0.0024 |
+| Muon, wd 0.025 | +0.0094 | −0.0126 | −0.0228 | −0.0263 | −0.0248 | −0.0179 | −0.0036 | +0.0031 |
+| Muon, wd 0.1 | −0.0089 | +0.0282 | +0.0508 | +0.0488 | +0.0465 | +0.0380 | +0.0185 | +0.0072 |
+
+Control − SinkSOAP at the same weight decay (lr 0.04), mean of seeds
+0/1:
+
+| step | 125 | 250 | 500 | 1000 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|
+| wd 0.0125 | +0.0292 | +0.0253 | +0.0118 | +0.0086 | +0.0072 | +0.0071 | +0.0068 | +0.0064 | +0.0061 |
+| wd 0.025 | +0.0357 | +0.0301 | +0.0144 | +0.0077 | +0.0075 | +0.0071 | +0.0071 | +0.0073 | +0.0070 |
+| wd 0.05 | +0.0374 | +0.0307 | +0.0120 | +0.0111 | +0.0083 | +0.0078 | +0.0076 | +0.0076 | +0.0074 |
+
+Limits. Two seeds per cell. A cross, not a grid: the lr was varied at
+one weight decay and the weight decay at one lr. For Muon the best
+cell is the centre of its cross. For the control and SinkSOAP it is
+not: their best lr is 0.056 and their weight decay was varied at lr
+0.04, so the cells next to the best one in weight decay have not been
+run. A parabola through the three weight decays at lr 0.04 has its
+minimum at 0.027 (control) and 0.028 (SinkSOAP), less than 0.0002
+below the value at 0.025. If the best weight decay moved in
+proportion to 1/lr, wd 0.025 at lr 0.056 would be about 0.0005
+(control) and 0.0003 (SinkSOAP) above the best; that is an
+extrapolation, not a measurement. The best cell is picked on the
+same two seeds that give T2 and T_M, and the lowest of six two-seed
+cells is biased low, by about the same amount in each arm. Rank 512
+has only its base cell (runs 161–170, rule R15, were running when
+this was written). No arm was retuned for 6500 steps. Step sizes of
+the grid: a factor of 1.4 in lr and 2 in weight decay.
 
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
@@ -1366,7 +1579,9 @@ the rules for runs 116–129 were committed (`runs/lr_lazy_stats.py`); no
 rule or threshold was changed afterwards. Every number and quotation
 below was checked against the text of the version listed in Sec. 8.7.
 Sec. 8.8 was added on 2026-12-10 and checked that day; it says which
-passages it could read only as a summary.
+passages it could read only as a summary. Its sentences on the
+outcome of rule R14, and the last row of the table below, were added
+on 2026-12-13.
 "Converted" marks a loss difference computed here as the log of a
 perplexity ratio. "No paper was found" reports a search (2026-11-28,
 by query and by following citations), not a proof of absence.
@@ -1378,8 +1593,7 @@ by query and by following citations), not a proof of absence.
 | Twice the steps: the full-rank lead grows 1.30 times, and the control's gain over Muon grows (Sec. 2.7) | partly known | gaps to Muon shrink with the token budget (Clarifying Shampoo) |
 | Update geometry: damped steps on attention, other directions on the MLP matrices (Sec. 2.5) | partly known | the decomposition (Clarifying Shampoo) and the damping form (Quadratic Lens) |
 | Started at step 500 the full-rank method keeps its gain; refreshed every 10 steps it keeps 71%, every 50 steps 13% (Sec. 2.9, run after this reading) | partly known | a longer refresh interval costs SOAP quality (SOAP paper, Frans et al., the SOAP-Muon note); none starts late |
-
-| After a switch at step 1250 the share of the gain kept or earned is close to the weight-decay kernel, and the two windows add up at every checkpoint (Sec. 2.10: after the fact, test queued) | the kernel is known; its use for an optimizer's gain was not found | weights as a moving average of the updates (Wang and Aitchison; Straight to Zero); the cumulative decay as a forgetting law for training data (Bordt et al.) |
+| The share of the gain kept after a switch-off at step 1250 does not follow the weight-decay kernel when the lr or the weight decay is changed, although it is close to it at the base setting (Sec. 2.10; pre-set rule, verdict unresolved) | the kernel is known; its use for an optimizer's gain was not found | weights as a moving average of the updates (Wang and Aitchison; Straight to Zero); the cumulative decay as a forgetting law for training data (Bordt et al.) |
 
 ### 8.1 Rank, and what is left at rank 0
 
@@ -1767,7 +1981,9 @@ weights (the training re-evaluation curve) and show that it "can be
 predicted in advance from AdamW's implicit EMA coefficients"; when
 lr, weight decay or batch size are swept "with matching timescales",
 the curves coincide. That is the collapse onto lr·wd that rule R14
-looks for, shown for data and not for an optimizer.
+looks for, shown for data and not for an optimizer. For the
+optimizer's gain here it was not found: the share kept does not rise
+as lr·wd falls (Sec. 2.10, runs 147–156).
 
 Not found: the kernel applied to an optimizer's advantage, that is, a
 prediction of how much of a gain survives a switch-off, of what a
@@ -1792,6 +2008,9 @@ kernel (Bordt et al.), which is what the switches at steps 250 and
 end in the same place (Arefin et al.), so equal lr·wd is a prediction
 to test and not an identity for the loss. The two cells of rule R14
 with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
+Their shares came out at 0.43 and 0.41, equal within noise; so did
+the shares of cells whose lr·wd differs by a factor of 2.9, so the
+agreement says nothing for the clock (Sec. 2.10).
 
 ## 9. Claim register
 
@@ -1870,9 +2089,21 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   and 0.0025 (control) and 0.0031 (SinkSOAP) below 0.08, so both
   optima are bracketed and the pre-set verdict, "gain survives" with
   a tuned gain of 0.0070 (0.0062 / 0.0078), is final for the lr at
-  weight decay 0.025. [untested] The weight decay of each arm and
-  Muon's lr and weight decay (queued, Sec. 2.10); the lr at 6500
-  steps (Sec. 2.8).
+  weight decay 0.025. [untested] The lr at 6500 steps (Sec. 2.8).
+- [measured, pre-set rules, 2 seeds] Each arm at its best cell of a
+  six-cell lr / weight-decay cross (Sec. 2.11). Muon's own setting,
+  lr 0.025 / wd 0.05, is its best: its other five cells end 0.0015 to
+  0.0072 higher. The control and SinkSOAP are best at weight decay
+  0.025 of 0.0125 / 0.025 / 0.05 (lr 0.04) and at lr 0.056. All six
+  brackets are closed. Best cell against best cell: control −
+  SinkSOAP = 0.0070 (0.0062 / 0.0078; verdict "gain survives"), Muon
+  − control = 0.0051 (0.0045 / 0.0057; "control beats tuned Muon"),
+  Muon − SinkSOAP = 0.0121 (0.0107 / 0.0135; no verdict set).
+  [measured, descriptive] At the same cell the gain is 0.0061 to
+  0.0074 in all six cells and positive at all 12 seed pairs; its
+  spread across cells (sd 0.0006) is what two seeds give. [untested]
+  The weight decay of the control and SinkSOAP at their best lr (it
+  was varied at lr 0.04); rank 512 (runs 161–170); 6500 steps.
 - [measured, pre-set rule, 2 seeds] The first 500 steps of SinkSOAP
   are not needed. The control's update to step 500, then SinkSOAP,
   keeps 98% of the gain (0.85 / 1.11; verdict: keeps), as the windows
@@ -1985,16 +2216,27 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   ranks between 128 and 256; unequal ranks beyond one-group-at-512;
   larger models.
 - [analytical] FSDP-vs-TP distributed-cost split; width scaling table.
-- [after the fact, untested] At lr 0.04 / wd 0.025 the share of the
-  SinkSOAP gain kept after a switch-off at step 1250 (0.36) and earned
-  by a switch-on at step 1250 (0.68) is close to the weight-decay
-  kernel (0.415 and 0.585), and the two windows add up at every
-  validation checkpoint from step 1250 (within 0.0018 of a gap of
-  0.0075, seed mean). The switches at steps 250
-  and 500 forget faster than the kernel, and the 6500-step gain is
-  smaller than a steady-rate model says. One setting, two seeds, found
-  after the runs: not a claim until runs 135–160 are in (rule R14,
-  Sec. 2.10). The kernel itself is published (Sec. 8.8).
+- [found after the runs, one setting] At lr 0.04 / wd 0.025 the share
+  of the SinkSOAP gain kept after a switch-off at step 1250 (0.36)
+  and earned by a switch-on at step 1250 (0.68) is close to the
+  weight-decay kernel (0.415 and 0.585), and the two windows add up
+  at every validation checkpoint from step 1250 (within 0.0018 of a
+  gap of 0.0075, seed mean). The switches at steps 250 and 500 forget
+  faster than the kernel. The kernel itself is published (Sec. 8.8).
+  [measured, pre-set rules, 2 seeds] The match does not carry over to
+  five more lr / weight-decay cells (runs 147–156, Sec. 2.10). Share
+  kept: 0.22 / 0.41 at wd 0.0125 / 0.05 and 0.42 / 0.47 / 0.43 at lr
+  0.028 / 0.056 / 0.08, where the kernel says 0.64 / 0.17 and 0.54 /
+  0.29 / 0.17. The pre-set contrasts are d_wd = −0.19 and d_lr = 0.00
+  ("weight-decay clock" needed ≥ 0.20 and ≥ 0.15, "phase clock" both
+  within ±0.10): verdict unresolved. The gain itself does not grow as
+  the weight decay falls: 0.0061 / 0.0070 / 0.0074 at wd 0.0125 /
+  0.025 / 0.05, a ratio of 0.82 against 2.65 for a gain forgotten on
+  the clock: verdict "gain flat". [descriptive, added after the runs]
+  The kernel's contrasts, +0.47 and +0.37, are 3.9 and 2.2 or more of
+  the standard deviations stated in advance from the measured ones.
+  [untested] A third seed, which the rule allows; whether the lower
+  share at wd 0.0125 is real (0.32 / 0.10 at the two seeds).
 - [measured, one run] The block weights outlast the weight-decay
   kernel: the cosine between the weights at step K and at step 3000
   is 0.358 / 0.508 / 0.765 for K = 250 / 500 / 1250, against 0.126 /
@@ -2030,17 +2272,17 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   across lengths tune at each length,
   and one of them has SOAP overtaking Muon only from 8 times the base
   budget (Sec. 8.3).
-- The tuning brackets: the lr bracket of the control and SinkSOAP is
-  closed (runs 130–133, 2026-12-13: both are best at lr 0.056 of
-  0.028 / 0.04 / 0.056 / 0.08, Sec. 2.8). Their weight decay has not
-  been varied, and neither has Muon's lr or weight decay, so the
-  control's gain over Muon (0.0034 at lr 0.04, 0.0051 at 0.056) is
-  not a tuned comparison. Queued 2026-12-10: Muon at two more lrs
-  and two more weight decays, and the control and SinkSOAP at two
-  more weight decays (runs 135–146 and 157–160, rules R11–R13, Sec.
-  2.10). Rank 512 has only its base cell. Runs 161–170 (queued
-  2026-12-10, rule R15 in `runs/rank512_tuning_stats.py`) give it the
-  same six cells, so that rank 512, SinkSOAP, the control and Muon are
+- The tuning brackets: closed for Muon, the control and SinkSOAP,
+  each on a cross of six lr / weight-decay cells (2026-12-13, Sec.
+  2.8 and 2.11). Muon's own setting is its best cell; the control and
+  SinkSOAP are best at lr 0.056 / wd 0.025. Still open there: the
+  weight decay of the control and SinkSOAP was varied at lr 0.04, so
+  the cells next to their best one in weight decay have not been run.
+  An extrapolation puts what they could gain at about 0.0005 and
+  0.0003 (Sec. 2.11, Limits); two cells per arm would measure it.
+  Rank 512 has only its base cell. Runs 161–170 (queued 2026-12-10,
+  rule R15 in `runs/rank512_tuning_stats.py`) give it the same six
+  cells, so that rank 512, SinkSOAP, the control and Muon are
   compared each at its best cell. Rank 512 carries the fixed-norm
   rescale and the control in that cross does not, which limits the
   rank-512-against-control reading (first bullet).
@@ -2057,13 +2299,20 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   because the lr is at its peak, or because of where training is?
   A switch under a constant lr would separate the two. A control for
   the transient a switch causes by itself is also missing (Sec. 8.2).
-  A candidate answer, found after the fact: the gain is forgotten on
-  the weight-decay clock, 1/(lr·wd) steps (Sec. 2.10). It fits the
-  switches at step 1250 and not the earlier ones, which forget
-  faster. Runs 147–156 test it at five more lr / weight-decay
-  settings (rule R14). Run 134 shows that the weights themselves do
-  not turn over faster early on, so the early loss of the gain is
-  the control catching up by learning (Sec. 2.10).
+  A candidate answer, found after the fact, was that the gain is
+  forgotten on the weight-decay clock, 1/(lr·wd) steps. It fits the
+  switches at step 1250 at the base setting and not the earlier
+  ones, which forget faster. Runs 147–156 tested it at five more lr
+  / weight-decay settings and do not support it: the share kept
+  after the step-1250 switch-off is 0.36 to 0.47 in five cells and
+  0.22 at the lowest weight decay, where the clock says the most
+  should be kept (rule R14, verdict unresolved, Sec. 2.10). So what
+  sets how much of an early gain is kept is open, and so is whether
+  the lower share at wd 0.0125 is real (0.32 / 0.10 at the two
+  seeds; a third seed is allowed by the rule and has not been run).
+  Run 134 shows that the weights themselves do not turn over faster
+  early on, so the early loss of the gain is the control catching up
+  by learning (Sec. 2.10).
 - The published COSMOS: its rank table has rank 32 ahead of Muon with
   no NorMuon step, where the track-3 variant with NorMuon off is
   0.0020 behind (Sec. 8.1). Does the published one-sided algorithm
@@ -2080,8 +2329,10 @@ with equal lr·wd, (0.08, 0.025) and (0.04, 0.05), test it directly.
   124M: a 350M model, with the step-time comparison made there.
 - NS6 tolerance: the rank-0 control at 6 iterations, and
   spectral-norm Muon at full length (Sec. 2.3).
-- COSMOS hyperparameters (lr=0.04/wd=0.025) are untuned. For rank
-  512 the lr / weight-decay cross is queued (runs 161–170).
+- COSMOS hyperparameters (lr=0.04/wd=0.025): tuned over the cross
+  for the control and SinkSOAP, which are best at lr 0.056 / wd 0.025
+  (Sec. 2.11). Ranks 32 and 256 have been run at lr 0.04 / wd 0.025
+  only. For rank 512 the cross is queued (runs 161–170).
 - SOAP-QR spread mechanism: the low-rank-Gram hypothesis needs the
   decisive battery (tolerance-quantized sort, deterministic rerun,
   autotune check).

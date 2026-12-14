@@ -1,0 +1,3 @@
+run171 Muon lr 0.025 wd 0.05 at 24 x 1024 seed0 8-GPU @ HEAD
+variant: variants/train_gpt_baseline_m24x1024_seed0.py
+8 GPUs, 3250 steps, ckpt OFF (world_size assert)

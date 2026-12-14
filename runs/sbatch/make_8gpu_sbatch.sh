@@ -1,9 +1,14 @@
 #!/bin/bash
 # Write runs/sbatch/run<N>_8gpu.sbatch (8-GPU full-node run with GPU
 # preflight guard) and make sure the run dir exists.
-# Usage: make_8gpu_sbatch.sh <N> <run_dir_name> <variant_file> <steps> "<description>" [time_limit, default 1:00:00]
+# Usage: make_8gpu_sbatch.sh <N> <run_dir_name> <variant_file> <steps> "<description>" [time_limit, default 1:00:00] [gate]
+# gate (optional): a path under the project. The run starts only if that file exists when the job
+# starts: a smoke job of the same batch writes it when the arm passes there. Submit such a run with
+# --dependency=afterok:<smoke job>: it then waits for the whole smoke to pass, and the gate checks its
+# own arm again at the start. If the dependency is lifted by hand after a smoke in which some arms
+# failed, only the arms that passed can run.
 set -eu
-N=$1; RUNDIR=$2; VARIANT=$3; STEPS=$4; DESC=$5; TIME=${6:-1:00:00}
+N=$1; RUNDIR=$2; VARIANT=$3; STEPS=$4; DESC=$5; TIME=${6:-1:00:00}; GATE=${7:-}
 PROJ=/storage/project/ps-moereasoning-0/smoghe6
 [ -f "$PROJ/variants/$VARIANT" ] || { echo "missing variant $VARIANT"; exit 1; }
 grep -q "train_steps = $STEPS\b" "$PROJ/variants/$VARIANT" || { echo "$VARIANT is not a $STEPS-step script"; exit 1; }
@@ -14,7 +19,7 @@ NEED=$(( (STEPS + 189) / 190 )); HAVE=$(ls "$PROJ"/modded-nanogpt-public/data/fi
 mkdir -p "$PROJ/runs/$RUNDIR"
 [ -e "$PROJ/runs/$RUNDIR/data" ] || ln -s ../../modded-nanogpt-public/data "$PROJ/runs/$RUNDIR/data"
 [ -f "$PROJ/runs/$RUNDIR/meta.txt" ] || printf 'run%s %s 8-GPU @ HEAD\nvariant: variants/%s\n8 GPUs, %s steps, ckpt OFF (world_size assert)\n' "$N" "$DESC" "$VARIANT" "$STEPS" > "$PROJ/runs/$RUNDIR/meta.txt"
-sed -e "s|@N@|$N|g" -e "s|@RUNDIR@|$RUNDIR|g" -e "s|@VARIANT@|$VARIANT|g" -e "s|@STEPS@|$STEPS|g" -e "s|@DESC@|$DESC|g" -e "s|@TIME@|$TIME|g" > "$PROJ/runs/sbatch/run${N}_8gpu.sbatch" <<'TEMPLATE'
+sed -e "s|@N@|$N|g" -e "s|@RUNDIR@|$RUNDIR|g" -e "s|@VARIANT@|$VARIANT|g" -e "s|@STEPS@|$STEPS|g" -e "s|@DESC@|$DESC|g" -e "s|@TIME@|$TIME|g" -e "s|@GATE@|$GATE|g" > "$PROJ/runs/sbatch/run${N}_8gpu.sbatch" <<'TEMPLATE'
 #!/bin/bash
 #SBATCH -J run@N@_8gpu
 #SBATCH -p gpu-rtxpro-blackwell
@@ -63,6 +68,13 @@ if [ $? -eq 42 ]; then
         *) [ "${GUARD_ATTEMPT:-1}" -lt 2 ] && sbatch -A "$SLURM_JOB_ACCOUNT" --exclude="${OWN:+$OWN,}$NODE" --export=ALL,GUARD_ATTEMPT=2 "$PROJ/runs/sbatch/run@N@_8gpu.sbatch" ;;
     esac
     exit 1
+fi
+# Gate (empty for most runs): start only if the smoke job of this batch passed this arm. Checked
+# before the run dir is touched.
+GATE="@GATE@"
+if [ -n "$GATE" ]; then
+    [ -e "$PROJ/$GATE" ] || { echo "GATE_NOT_PASSED $GATE"; exit 1; }
+    echo "GATE_OK $GATE: $(head -c 300 "$PROJ/$GATE")"
 fi
 # Data supply: one training shard feeds 190 steps; the loader stops when the shards run out.
 NEED=$(( (@STEPS@ + 189) / 190 )); HAVE=$(ls $PROJ/modded-nanogpt-public/data/fineweb10B/fineweb_train_*.bin 2>/dev/null | wc -l)

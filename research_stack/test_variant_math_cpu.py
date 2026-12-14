@@ -717,6 +717,69 @@ def test_sources_r512():
     print(f"sources (rank-512 tuning): {n} new scripts differ from cosmos_r512 only in the block-matrix lr or weight decay")
 
 
+# ---------------------------------------------------------------------------
+# Larger model (24 layers x 1024 wide): each script is a tuned 12 x 768 script
+# with the model line changed and nothing else. The optimizer code, its
+# constants, the schedule, the batch and the seeds are those of the base.
+# ---------------------------------------------------------------------------
+MODEL_OLD = ["model = GPT(vocab_size=50304, num_layers=12, model_dim=768).cuda()"]
+MODEL_M24 = ["model = GPT(vocab_size=50304, num_layers=24, model_dim=1024).cuda()"]
+M24_BASES = ["baseline", "baseline_lr0175", "baseline_lr035",
+             "cosmos_r0_norescale", "cosmos_r0_norescale_lr056", "cosmos_r0_norescale_lr080",
+             "cosmos_r512_lr028", "cosmos_r512", "cosmos_r512_lr056",
+             "sinksoap", "sinksoap_lr056", "sinksoap_lr080",
+             "sinksoap_on500_lazy10", "sinksoap_on500_lazy10_lr056"]
+
+
+def test_sources_m24x1024():
+    """24 x 1024 scripts: each = its 12 x 768 base with the one model line changed."""
+    n = 0
+    for base in M24_BASES:
+        for s in (0, 1):
+            got = code_changes(f"{V}{base}_seed{s}.py", f"{V}{base}_m24x1024_seed{s}.py")
+            assert got == (MODEL_OLD, MODEL_M24), (base, s, got)
+            n += 1
+    assert n == 2 * len(M24_BASES), n
+    print(f"sources (24 x 1024): {n} new scripts differ from their 12 x 768 base only in the model line")
+
+
+# ---------------------------------------------------------------------------
+# Fresh seeds at the chosen cells (rule R17): each script is the seed-0 script
+# of its cell with the two seed lines changed.
+# ---------------------------------------------------------------------------
+FRESH_SEEDS = [("cosmos_r0_norescale_lr056", (2, 3, 4)), ("sinksoap_lr056", (2, 3, 4)), ("cosmos_r512", (3, 4))]
+
+
+def test_sources_fresh_seeds():
+    """Fresh-seed scripts: each = the seed-0 script of its cell with the two seed lines changed."""
+    n = 0
+    for base, seeds in FRESH_SEEDS:
+        for s in seeds:
+            got = code_changes(f"{V}{base}_seed0.py", f"{V}{base}_seed{s}.py")
+            assert got == (seed_lines(0), seed_lines(s)), (base, s, got)
+            n += 1
+    # rank 512's seed 2 at its own setting is run 72 (2026-11-23); the rule reads it as a fresh seed
+    got = code_changes(f"{V}cosmos_r512_seed0.py", f"{V}cosmos_r512_seed2.py")
+    assert got == (seed_lines(0), seed_lines(2)), got
+    print(f"sources (fresh seeds): {n} new scripts differ from the seed-0 script of their cell only in the two seed lines")
+
+
+# ---------------------------------------------------------------------------
+# The lazy arm at lr 0.056 (rule R18): the lazy script with the block-matrix lr
+# changed, the same change that takes sinksoap to sinksoap_lr056.
+# ---------------------------------------------------------------------------
+def test_sources_lazy_lr056():
+    """Lazy arm at lr 0.056: each script = sinksoap_on500_lazy10 with the one optimizer-constant line changed."""
+    n = 0
+    for s in (0, 1):
+        got = code_changes(f"{V}sinksoap_on500_lazy10_seed{s}.py", f"{V}sinksoap_on500_lazy10_lr056_seed{s}.py")
+        assert got == (LR_OLD, ["lr=0.056, weight_decay=0.025)"]), (s, got)
+        ref = code_changes(f"{V}sinksoap_seed{s}.py", f"{V}sinksoap_lr056_seed{s}.py")
+        assert ref == got, (s, ref, got)
+        n += 1
+    print(f"sources (lazy arm, lr 0.056): {n} new scripts differ from sinksoap_on500_lazy10 only in the block-matrix lr")
+
+
 def test_lazy(sink, on500, lazy, k_file, ctl):
     """Lazy refresh: eigenbases recomputed every REFRESH_EVERY steps of the window, reused in between."""
     keys = ("CURVATURE_FROM", "CURVATURE_UNTIL", "GRAM_WARMUP")
@@ -864,6 +927,9 @@ def main():
     test_sources_1130()
     test_sources_1210()
     test_sources_r512()
+    test_sources_m24x1024()
+    test_sources_fresh_seeds()
+    test_sources_lazy_lr056()
     print("VARIANT_MATH_OK")
 
 

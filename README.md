@@ -224,8 +224,14 @@ before submission): rank 512 at lr 0.028, 0.056 and 0.08 and at weight
 decay 0.0125 and 0.05 (runs 161–170), the cells the control and
 SinkSOAP have, so that rank 512, SinkSOAP, the control and Muon are
 compared each at its best cell.
-Next: once rank 512 and SinkSOAP are tuned at 124M, a 350M model, with
-the step-time comparison made there.
+Measured 2026-12-13 (a 30-step test on one GPU, no training result):
+all four arms run at 16 × 1024 and at 24 × 1024, the shape usually
+called 350M, with a peak of 71–75 GB per GPU at the larger one. Rank
+512 adds 13% to a step and SinkSOAP 92–97% at both shapes, about the
+shares they have at 124M on one GPU, so the added cost does not
+shrink by itself as the model grows (`runs/analysis.md` Sec. 3).
+Next: once rank 512 and SinkSOAP are tuned at 124M, a 350M model at 8
+GPUs, with the step-time comparison made there.
 Open: the weight decay of the control and SinkSOAP was varied at lr
 0.04 and not at their best lr, rank 512 has been run at one lr and
 weight decay (queued), and no arm was retuned for 6500 steps. Cadences

@@ -1480,6 +1480,30 @@ COSMOS-r32 at +1.4%. Seconds to reach 3.28 on that node: Muon
 1309–1319, control 1292–1302 (leaving out the batch's first job, which
 paid a cold compile cache), COSMOS-r32 1310–1320.
 
+Larger shapes (1 GPU, 30 steps, one job on node 020-2-0, 2026-12-13;
+`runs/sbatch/smoke/scale_smoke.sbatch`, job 16955511). Each arm's
+seed-0 script with only the model shape changed, run back to back, to
+see whether it runs, what a step costs and how much memory it needs
+before a larger model is planned. Not a training result. 24 × 1024 is
+the shape usually called 350M: 302M parameters in the block matrices,
+against 201M at 16 × 1024 and 85M at 12 × 768. Seconds per step, mean
+over steps 20–30 (steps 10–20 are within 1.3% of it):
+
+| layers × width | Muon | control | rank 512 | SinkSOAP |
+|---|---|---|---|---|
+| 24 × 1024 | 5.22 | 5.24 | 5.94 (+13.4%) | 10.33 (+97%) |
+| 16 × 1024 | 3.68 | 3.70 | 4.16 (+12.6%) | 7.08 (+92%) |
+
+Percentages are against the control. Against Muon rank 512 adds
+13–14% and SinkSOAP costs 1.93 to 1.98 times; the 1-GPU rows above,
+from separate jobs at 12 × 768, give 16–18% and 2.0 to 2.1 times. So
+on one GPU the added cost is about the same share of a step at the
+larger shapes: the optimizer's work grows with the number and size of
+the matrices about as fast as the forward and backward pass. One GPU
+does the 8 micro-batches of a step in sequence. At 8 GPUs and 12 ×
+768 the shares are +11% to +14% and +64% to +87% (Sec. 2.4 and 2.9);
+the larger shapes have not been run there.
+
 ## 4. Memory
 
 Optimizer state, 2D block params, fp32 exact: Muon 340MB <
@@ -1488,6 +1512,12 @@ SOAP 3.06GB (m/v + grams + Qs). Full table: `state_accounting.md`.
 Observed peak (`max_memory_allocated`): Muon 31.1, COSMOS-256 31.3,
 COSMOS-32 31.1, COSMOS-512 31.6, SinkSOAP-family 33.5, SOAP-ref 41.4
 (large transient), Newton-Muon port 33.4 GB.
+At the larger shapes (the 30-step test of Sec. 3, one 96 GB GPU), for
+Muon / control / rank 512 / SinkSOAP: 70.8 / 70.8 / 72.0 / 75.0 GB at
+24 × 1024 and 50.0 / 50.0 / 50.8 / 52.8 GB at 16 × 1024. The scripts
+process 64 sequences per GPU at a time at any GPU count, so the peak
+per GPU at 8 GPUs should be close to this (at 12 × 768: 31.1 GB on
+one GPU, 30.1 GB per GPU on eight); not yet measured at 8 GPUs.
 
 ## 5. Noise and reproducibility
 
@@ -2322,11 +2352,14 @@ agreement says nothing for the clock (Sec. 2.10).
 - Unequal ranks: the 768-wide side of the MLP matrices gives the most
   gain per unit of cost. How far does a high short-side rank with a low
   long-side rank get towards uniform rank 512?
-- Larger scale: the added milliseconds are fixed per step, so a model
-  with a slower forward/backward pass shrinks their share. Does the
-  rank gain hold, and does it start paying for itself, past 124M
-  parameters? Planned next, once rank 512 and SinkSOAP are tuned at
-  124M: a 350M model, with the step-time comparison made there.
+- Larger scale: does the rank gain hold, and does it start paying for
+  itself, past 124M parameters? The cost side does not get easier by
+  itself. In a 30-step test on one GPU (Sec. 3) rank 512 adds 13% to
+  a step and SinkSOAP 92–97% at 16 × 1024 and 24 × 1024, about the
+  shares they have at 12 × 768, so a larger model pays only if the
+  gain in steps grows. Planned next, once rank 512 and SinkSOAP are
+  tuned at 124M: a 350M model (24 × 1024) at 8 GPUs, with the
+  step-time comparison made there.
 - NS6 tolerance: the rank-0 control at 6 iterations, and
   spectral-norm Muon at full length (Sec. 2.3).
 - COSMOS hyperparameters (lr=0.04/wd=0.025): tuned over the cross

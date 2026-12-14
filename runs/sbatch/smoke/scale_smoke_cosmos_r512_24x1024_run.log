@@ -1,0 +1,38 @@
+logs/e71f4b71-d2c8-4118-a39e-5f0e6985bcf2.txt
+step:0/30 val_loss:10.82584 train_time:0.000s step_avg:nanms
+/usr/local/lib/python3.12/dist-packages/torch/backends/cuda/__init__.py:131: UserWarning: Please use the new API settings to control TF32 behavior, such as torch.backends.cudnn.conv.fp32_precision = 'tf32' or torch.backends.cuda.matmul.fp32_precision = 'ieee'. Old settings, e.g, torch.backends.cuda.matmul.allow_tf32 = True, torch.backends.cudnn.allow_tf32 = True, allowTF32CuDNN() and allowTF32CuBLAS() will be deprecated after Pytorch 2.9. Please see https://pytorch.org/docs/main/notes/cuda.html#tensorfloat-32-tf32-on-ampere-and-later-devices (Triggered internally at /opt/pytorch/pytorch/aten/src/ATen/Context.cpp:80.)
+  return torch._C._get_cublas_allow_tf32()
+step:1/30 train_time:31.543s step_avg:31542.57ms
+step:2/30 train_time:36.975s step_avg:18487.55ms
+step:3/30 train_time:42.774s step_avg:14258.14ms
+step:4/30 train_time:48.578s step_avg:12144.54ms
+step:5/30 train_time:54.400s step_avg:10880.00ms
+step:6/30 train_time:60.227s step_avg:10037.80ms
+step:7/30 train_time:66.067s step_avg:9438.11ms
+step:8/30 train_time:71.917s step_avg:8989.65ms
+step:9/30 train_time:77.773s step_avg:8641.40ms
+step:10/30 train_time:83.635s step_avg:8363.54ms
+step:10/30 val_loss:6.62429 train_time:83.648s step_avg:8364.76ms
+step:11/30 train_time:89.529s step_avg:8138.99ms
+step:12/30 train_time:95.412s step_avg:7950.99ms
+step:13/30 train_time:101.299s step_avg:7792.23ms
+step:14/30 train_time:107.196s step_avg:7656.88ms
+step:15/30 train_time:113.099s step_avg:7539.95ms
+step:16/30 train_time:119.008s step_avg:7438.02ms
+step:17/30 train_time:124.919s step_avg:7348.16ms
+step:18/30 train_time:130.836s step_avg:7268.65ms
+step:19/30 train_time:136.755s step_avg:7197.61ms
+step:20/30 train_time:142.678s step_avg:7133.88ms
+step:20/30 val_loss:6.11281 train_time:142.690s step_avg:5904.21ms
+step:21/30 train_time:148.627s step_avg:7077.50ms
+step:22/30 train_time:154.561s step_avg:7025.50ms
+step:23/30 train_time:160.494s step_avg:6977.99ms
+step:24/30 train_time:166.427s step_avg:6934.47ms
+step:25/30 train_time:172.365s step_avg:6894.58ms
+step:26/30 train_time:178.303s step_avg:6857.81ms
+step:27/30 train_time:184.242s step_avg:6823.78ms
+step:28/30 train_time:190.184s step_avg:6792.27ms
+step:29/30 train_time:196.125s step_avg:6762.92ms
+step:30/30 train_time:202.065s step_avg:6735.51ms
+step:30/30 val_loss:5.95052 train_time:202.078s step_avg:5938.78ms
+max_memory_allocated: 71.967 GB

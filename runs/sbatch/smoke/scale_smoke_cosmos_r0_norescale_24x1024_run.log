@@ -1,0 +1,36 @@
+logs/03c5d1ba-6fc3-4807-b46a-33610b0f53f5.txt
+step:0/30 val_loss:10.82584 train_time:0.000s step_avg:nanms
+step:1/30 train_time:27.117s step_avg:27117.26ms
+step:2/30 train_time:31.867s step_avg:15933.55ms
+step:3/30 train_time:36.928s step_avg:12309.32ms
+step:4/30 train_time:42.013s step_avg:10503.19ms
+step:5/30 train_time:47.105s step_avg:9421.02ms
+step:6/30 train_time:52.217s step_avg:8702.90ms
+step:7/30 train_time:57.330s step_avg:8189.93ms
+step:8/30 train_time:62.461s step_avg:7807.69ms
+step:9/30 train_time:67.603s step_avg:7511.40ms
+step:10/30 train_time:72.754s step_avg:7275.43ms
+step:10/30 val_loss:6.53510 train_time:72.754s step_avg:7275.44ms
+step:11/30 train_time:77.923s step_avg:7083.90ms
+step:12/30 train_time:83.091s step_avg:6924.22ms
+step:13/30 train_time:88.272s step_avg:6790.17ms
+step:14/30 train_time:93.462s step_avg:6675.83ms
+step:15/30 train_time:98.655s step_avg:6577.02ms
+step:16/30 train_time:103.855s step_avg:6490.91ms
+step:17/30 train_time:109.061s step_avg:6415.37ms
+step:18/30 train_time:114.270s step_avg:6348.34ms
+step:19/30 train_time:119.482s step_avg:6288.53ms
+step:20/30 train_time:124.697s step_avg:6234.83ms
+step:20/30 val_loss:6.08617 train_time:124.700s step_avg:5194.58ms
+step:21/30 train_time:129.929s step_avg:6187.08ms
+step:22/30 train_time:135.158s step_avg:6143.53ms
+step:23/30 train_time:140.390s step_avg:6103.90ms
+step:24/30 train_time:145.626s step_avg:6067.74ms
+step:25/30 train_time:150.862s step_avg:6034.49ms
+step:26/30 train_time:156.111s step_avg:6004.28ms
+step:27/30 train_time:161.353s step_avg:5976.02ms
+step:28/30 train_time:166.596s step_avg:5949.84ms
+step:29/30 train_time:171.839s step_avg:5925.49ms
+step:30/30 train_time:177.089s step_avg:5902.97ms
+step:30/30 val_loss:5.92161 train_time:177.089s step_avg:5238.90ms
+max_memory_allocated: 70.759 GB

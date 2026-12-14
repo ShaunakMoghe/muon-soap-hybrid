@@ -6,7 +6,7 @@ Muon-family vs SOAP-family optimizers on modded-NanoGPT Track 3 (124M
 parameters, 3250 steps) to find out, and to identify concrete hybrid
 ingredients.
 
-Headline findings (runs 1–160; caveats in `runs/analysis.md`):
+Headline findings (runs 1–170; caveats in `runs/analysis.md`):
 
 - The COSMOS track-3 variant beats Muon by a small, well-resolved
   margin: 0.0026 lower final loss and 25–50 fewer steps to 3.28 on all
@@ -83,6 +83,18 @@ Headline findings (runs 1–160; caveats in `runs/analysis.md`):
   (0.076 ahead at step 125 at lr 0.028, none at lr 0.056, 0.045 behind
   at lr 0.08); the final gain does not. The weight decay was varied
   at lr 0.04 and not at the best lr.
+- Rank 512 keeps part of its gain over the control when each arm is
+  tuned (pre-set rule, 2 seeds). Over the same six cells its best is
+  its own setting, lr 0.04 / wd 0.025: at lr 0.056, where the control
+  and SinkSOAP end 0.0017 lower, it ends 0.0003 higher. Best cell
+  against best cell rank 512 ends 0.0026 below the control (pre-set
+  verdict "reduced"; 0.0043 with both at lr 0.04), 0.0044 above
+  SinkSOAP and 0.0078 below Muon. At the same cell it is below the
+  control in all six cells, by 0.0023 to 0.0047, and above SinkSOAP
+  in all six, by 0.0019 to 0.0047. It adds 14% to a step on the same
+  node and does not reach 3.28 sooner in wall-clock. Rank 512 carries
+  the fixed-norm rescale and the control does not, so this is not a
+  comparison of rank alone.
 - SinkSOAP is not needed for the first 500 steps, and its eigenbasis
   has to be fresh (pre-set rules, 2 seeds). The control's update to
   step 500 and SinkSOAP afterwards keeps 98% of the gain. With the
@@ -219,22 +231,23 @@ saved every 250 steps): the weights at step K stay far more present
 in the final weights than weight decay alone would leave (cosine
 0.51 / 0.77 from step 500 / 1250 to step 3000, against 0.21 / 0.51),
 and early weights are not overwritten faster than later ones.
-Queued (2026-12-10, rule R15 in `runs/rank512_tuning_stats.py`, fixed
-before submission): rank 512 at lr 0.028, 0.056 and 0.08 and at weight
-decay 0.0125 and 0.05 (runs 161–170), the cells the control and
-SinkSOAP have, so that rank 512, SinkSOAP, the control and Muon are
-compared each at its best cell.
+Measured 2026-12-13 (runs 161–170, rule R15 in
+`runs/rank512_tuning_stats.py`, fixed before submission; 2 seeds
+each): rank 512 at lr 0.028, 0.056 and 0.08 and at weight decay 0.0125
+and 0.05, the cells the control and SinkSOAP have. Its own setting is
+its best cell, so against the tuned control its gain is 0.0026 and
+not 0.0043 (finding above; `runs/analysis.md` Sec. 2.12).
 Measured 2026-12-13 (a 30-step test on one GPU, no training result):
 all four arms run at 16 × 1024 and at 24 × 1024, the shape usually
 called 350M, with a peak of 71–75 GB per GPU at the larger one. Rank
 512 adds 13% to a step and SinkSOAP 92–97% at both shapes, about the
 shares they have at 124M on one GPU, so the added cost does not
 shrink by itself as the model grows (`runs/analysis.md` Sec. 3).
-Next: once rank 512 and SinkSOAP are tuned at 124M, a 350M model at 8
-GPUs, with the step-time comparison made there.
+Next: rank 512 and SinkSOAP are now tuned at 124M; a 350M model at 8
+GPUs follows, with the step-time comparison made there.
 Open: the weight decay of the control and SinkSOAP was varied at lr
-0.04 and not at their best lr, rank 512 has been run at one lr and
-weight decay (queued), and no arm was retuned for 6500 steps. Cadences
+0.04 and not at their best lr, why rank 512's best lr is lower than
+theirs is not known, and no arm was retuned for 6500 steps. Cadences
 between a refresh every step and every 10, a slower Gram EMA, and the
 state and communication cost of a lazily refreshed full-rank basis.
 What the fixed-norm rescale costs the

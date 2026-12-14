@@ -5,7 +5,7 @@ and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
 and provenance: `method_notes.md`. Last updated 2026-12-13 (runs
-1–160; related work in Sec. 8).
+1–170; related work in Sec. 8).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -16,10 +16,10 @@ slower than Muon; the claim is a step-count edge at ~cost parity.
 At rank 32 the variant's edge over Muon is real (five paired seeds)
 and comes from the NorMuon update: with the subspace removed, the
 final loss is unchanged within noise (Sec. 2.1). Higher ranks do add
-to it: rank 512 and full-rank SinkSOAP beat the control by 0.0044 and
-0.0070 (rank 256 by 0.0013 to 0.0021, depending on the control), and
-the gain grows with rank, but at this scale each costs more step time
-than it saves. NorMuon adds about 0.005 at ranks 0 and 32, 0.0034 to
+to it: at lr 0.04 rank 512 and full-rank SinkSOAP beat the control by
+0.0044 and 0.0070 (rank 256 by 0.0013 to 0.0021, depending on the
+control), and the gain grows with rank, but at this scale each costs
+more step time than it saves. NorMuon adds about 0.005 at ranks 0 and 32, 0.0034 to
 0.0038 at rank 512 and 0.001 on top of full-rank SinkSOAP, so the two
 overlap at full rank. The original rank-0 control starts slower than
 Muon because of its fixed-norm rescale; without the rescale it ends
@@ -51,6 +51,16 @@ SinkSOAP ends 0.0070 below the control and the control 0.0051 below
 Muon. At the same cell SinkSOAP's gain over the control is 0.0061 to
 0.0074 in all six, no more spread than two seeds give. The weight
 decay was varied at lr 0.04, not at the best lr.
+
+Rank 512 gains nothing from the same tuning (Sec. 2.12; pre-set rule,
+2 seeds). Its best cell of six is its own setting, lr 0.04 / wd 0.025:
+at lr 0.056, where the control and SinkSOAP end 0.0017 lower, it ends
+0.0003 higher. Best cell against best cell it ends 0.0026 below the
+control (pre-set verdict: reduced; 0.0043 with both at lr 0.04),
+0.0044 above SinkSOAP and 0.0078 below Muon. At the same cell it is
+below the control in all six cells, by 0.0023 to 0.0047, and above
+SinkSOAP in all six. Rank 512 carries the fixed-norm rescale and the
+control does not, so that comparison is not of rank alone.
 
 SinkSOAP is not needed for the first 500 steps, and its eigenbasis has
 to be fresh (Sec. 2.9; pre-set rules, 2 seeds). Started at step 500 it
@@ -1447,10 +1457,152 @@ proportion to 1/lr, wd 0.025 at lr 0.056 would be about 0.0005
 (control) and 0.0003 (SinkSOAP) above the best; that is an
 extrapolation, not a measurement. The best cell is picked on the
 same two seeds that give T2 and T_M, and the lowest of six two-seed
-cells is biased low, by about the same amount in each arm. Rank 512
-has only its base cell (runs 161–170, rule R15, were running when
-this was written). No arm was retuned for 6500 steps. Step sizes of
-the grid: a factor of 1.4 in lr and 2 in weight decay.
+cells is biased low, by about the same amount in each arm. Rank 512's
+cross is in Sec. 2.12. No arm was retuned for 6500 steps. Step sizes
+of the grid: a factor of 1.4 in lr and 2 in weight decay.
+
+### 2.12 Rank 512 over the same cross (runs 161–170)
+
+Seeds 0/1, 8 GPUs, 3250 steps, node 014-23-0, 2026-12-13. Each script
+is `cosmos_r512` with one optimizer constant changed (source check in
+`research_stack/test_variant_math_cpu.py`): the track-3 COSMOS variant
+at rank 512, NorMuon step on, at block-matrix lr 0.028, 0.056 and 0.08
+(wd 0.025; runs 161–166) and at weight decay 0.0125 and 0.05 (lr 0.04;
+runs 167–170). With runs 70/71 rank 512 has the six cells the control
+and SinkSOAP have (Sec. 2.8 and 2.11). Rule R15 was fixed before
+submission (`runs/rank512_tuning_stats.py`, committed 2026-12-10).
+
+| final val loss, seed 0 / 1 (mean) | rank 512 | control − rank 512 | rank 512 − SinkSOAP |
+|---|---|---|---|
+| lr 0.028, wd 0.025 | 3.27452 / 3.27555 (3.27503) | 0.00239 / 0.00333 (0.0029) | 0.00409 / 0.00230 (0.0032) |
+| lr 0.04, wd 0.025 (runs 70/71) | 3.27102 / 3.27115 (3.27109) | 0.00379 / 0.00490 (0.0043) | 0.00397 / 0.00133 (0.0027) |
+| lr 0.056, wd 0.025 | 3.27282 / 3.27005 (3.27143) | 0.00057 / 0.00400 (0.0023) | 0.00565 / 0.00379 (0.0047) |
+| lr 0.08, wd 0.025 | 3.27150 / 3.27386 (3.27268) | 0.00491 / 0.00224 (0.0036) | 0.00199 / 0.00378 (0.0029) |
+| lr 0.04, wd 0.0125 | 3.27560 / 3.27565 (3.27562) | 0.00369 / 0.00464 (0.0042) | 0.00293 / 0.00089 (0.0019) |
+| lr 0.04, wd 0.05 | 3.27479 / 3.27241 (3.27360) | 0.00280 / 0.00657 (0.0047) | 0.00482 / 0.00069 (0.0028) |
+
+The control's and SinkSOAP's finals in the same cells are in the
+tables of Sec. 2.8 and 2.11.
+
+The rule (R15). Rank 512's brackets are read as the other arms' are:
+its weight-decay bracket is closed if its best wd at lr 0.04 is 0.025
+or the best edge beats 0.025 by less than 0.0010, and its lr bracket
+is open only if 0.08 is its best lr at wd 0.025 and beats 0.056 by
+0.0010 or more. R* is rank 512's lowest seed-mean final over its six
+cells; M*, D* and S* are those of Sec. 2.11. T_RM = M* − R*: "rank
+512 beats tuned Muon" if T_RM ≥ 0.0040 and the same difference is ≥
+0.0020 at both seeds; "no gain" if T_RM ≤ 0.0010. T_C = R* − S*:
+"SinkSOAP ahead" if T_C ≥ 0.0015 and it is positive at both seeds;
+"rank 512 ahead" if T_C ≤ −0.0015 and it is negative at both; "level"
+if |T_C| ≤ 0.0008; otherwise unclear. T_R = D* − R*: "gain survives"
+if T_R ≥ 0.0030 and ≥ 0.0015 at both seeds; "gain is tuning" if T_R ≤
+0.0015; otherwise "reduced". A verdict is provisional while a bracket
+it rests on is open.
+
+Outcome. Both brackets are closed, and the three verdicts are final:
+
+- Rank 512's own setting, lr 0.04 / wd 0.025, is its best cell: R* =
+  3.27109. The other lrs end 0.0003 (lr 0.056), 0.0016 (0.08) and
+  0.0039 (0.028) higher, and the other weight decays 0.0045 (wd
+  0.0125) and 0.0025 (0.05).
+- T_RM = 0.0078 (0.0069 / 0.0086 at the two seeds): rank 512 beats
+  tuned Muon.
+- T_C = 0.0044 (0.0039 / 0.0049): SinkSOAP ahead.
+- T_R = 0.0026 (0.0024 / 0.0029): reduced. With both arms at lr 0.04
+  / wd 0.025 the gain was 0.0043 on these two seeds (0.0044 on three,
+  Sec. 2.4). Tuning lowers the control by 0.0017, since its best lr
+  is 0.056, and rank 512 by nothing.
+
+What the runs show without the rule (added after the runs):
+
+- At the same cell rank 512 ends below the control in all six cells,
+  by 0.0023 to 0.0047 (mean 0.0037), and at each of the 12 seed pairs
+  (0.0006 to 0.0066). The six cell gains have a standard deviation of
+  0.0009, no more than the seed pairs give for one cell's two-seed
+  gain (0.0012), so no dependence of the gain on the cell is
+  resolved. The tuned gain is below the same-cell mean because the
+  two best cells differ: it sets rank 512 at lr 0.04 against the
+  control at lr 0.056.
+- SinkSOAP ends below rank 512 in all six cells, by 0.0019 to 0.0047
+  (mean 0.0030), and at each of the 12 seed pairs (0.0007 to 0.0057).
+  At the same cell rank 512 covers 55% of the way from the control to
+  SinkSOAP (0.0037 of 0.0067, means over the cells); best cell
+  against best cell, 38% (0.0026 of 0.0070).
+- What differs between the arms is the response to the lr. From lr
+  0.04 to 0.056 the control and SinkSOAP both end 0.0017 lower; rank
+  512 ends 0.0003 higher (+0.0018 / −0.0011 at the two seeds). Rank
+  512's change minus the control's is +0.0021, positive at both seeds
+  (+0.0032 / +0.0009). The response to the weight decay is the same
+  in the three arms: half of it costs rank 512 0.0045 (control
+  0.0044, SinkSOAP 0.0053) and twice it 0.0025 (0.0029, 0.0024).
+- At a higher lr rank 512 starts slower against the control. Control
+  − rank 512 at step 125 is +0.040 at lr 0.028, −0.018 at 0.04,
+  −0.058 at 0.056 and −0.081 at 0.08 (second table below). SinkSOAP's
+  early lead over the control falls by the same 0.12 over those lrs,
+  from +0.076 to −0.045 (Sec. 2.8), so the slower start is not
+  special to rank 512; only its final loss responds differently.
+  From step 500 rank 512 is ahead of the control in every cell but
+  lr 0.08, where it is level (within 0.002) until step 1500 and
+  ahead from step 2000. From step 2000 the gap moves by less than
+  0.001 in every cell.
+- Over training a lower lr or a lower weight decay puts rank 512
+  ahead mid-run and behind at the end, as in the other arms (first
+  table below; Sec. 2.8 and 2.11).
+- Steps to 3.28: 3125 / 3125 at rank 512's best cell and 3150 to 3200
+  in its five other cells; the control at its best cell 3175 / 3175,
+  SinkSOAP at its best cell 3125 / 3100.
+- Cost. Rank 512's steady step is 339.1 ms (338.0–342.4, 11 runs)
+  against 297.1 ms for the control on the same node: +14.1%. By
+  crossing step times steady step, it reaches 3.28 after 1060 s
+  against 943 s for the control at its best cell (+12%). Rank 512
+  does not pay in wall-clock at this scale, tuned or not.
+
+Rank 512 at a cell minus rank 512 at its own setting, val loss, mean
+of seeds 0/1:
+
+| step | 125 | 250 | 500 | 1000 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|
+| lr 0.028 | −0.0896 | −0.0229 | −0.0095 | −0.0161 | −0.0152 | −0.0121 | −0.0079 | +0.0002 | +0.0039 |
+| lr 0.056 | +0.1056 | +0.0396 | +0.0196 | +0.0179 | +0.0218 | +0.0197 | +0.0148 | +0.0051 | +0.0003 |
+| lr 0.08 | +0.2135 | +0.1166 | +0.0466 | +0.0470 | +0.0518 | +0.0449 | +0.0342 | +0.0128 | +0.0016 |
+| wd 0.0125 | +0.0011 | −0.0028 | −0.0081 | −0.0215 | −0.0229 | −0.0203 | −0.0138 | −0.0013 | +0.0045 |
+| wd 0.05 | −0.0046 | +0.0078 | +0.0251 | +0.0389 | +0.0446 | +0.0407 | +0.0318 | +0.0125 | +0.0025 |
+
+Control − rank 512 at the same cell, mean of seeds 0/1:
+
+| step | 125 | 250 | 500 | 1000 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|
+| lr 0.028, wd 0.025 | +0.0395 | +0.0233 | +0.0087 | +0.0058 | +0.0057 | +0.0035 | +0.0033 | +0.0031 | +0.0029 |
+| lr 0.04, wd 0.025 | −0.0182 | +0.0144 | +0.0085 | +0.0018 | +0.0045 | +0.0041 | +0.0045 | +0.0046 | +0.0043 |
+| lr 0.056, wd 0.025 | −0.0577 | +0.0015 | +0.0042 | +0.0059 | +0.0026 | +0.0021 | +0.0024 | +0.0025 | +0.0023 |
+| lr 0.08, wd 0.025 | −0.0812 | −0.0274 | −0.0013 | +0.0019 | −0.0006 | +0.0035 | +0.0035 | +0.0039 | +0.0036 |
+| lr 0.04, wd 0.0125 | −0.0209 | +0.0136 | +0.0067 | +0.0050 | +0.0059 | +0.0050 | +0.0047 | +0.0045 | +0.0042 |
+| lr 0.04, wd 0.05 | −0.0221 | +0.0127 | +0.0040 | +0.0055 | +0.0033 | +0.0045 | +0.0045 | +0.0049 | +0.0047 |
+
+Limits. Two seeds per cell. The two seeds of one rank-512 cell differ
+by up to 0.0028 (lr 0.056), far more than the 0.0003 between its two
+best lrs, so which of lr 0.04 and 0.056 is its best is not resolved;
+the rule takes 0.04. With lr 0.056 in its place the three verdicts
+are the same (T_R 0.0023, T_C 0.0047, T_RM 0.0074). A parabola in log
+lr through lr 0.028 / 0.04 / 0.056 has its minimum at lr 0.046,
+0.0003 below the value at 0.04; the same fit through the upper three
+lrs puts the control's minimum at 0.055 and SinkSOAP's at 0.054. Such
+fits were too flat above the best lr before (Sec. 2.8). The seed gap
+is 0.0001 in two of rank 512's cells (its own setting and wd 0.0125)
+and 0.0010 to 0.0028 in the other four; the control's is 0.0003 to
+0.0020 and SinkSOAP's 0.0006 to 0.0028. Rank 512 carries the
+fixed-norm rescale, and the control in this cross and SinkSOAP do
+not. At the base cell the control ends 0.0008 lower without it (3
+seeds, within noise); at the other cells that has not been measured,
+and what the rescale costs rank 512 itself is untested. T_R
+therefore compares arms that differ in rank and in the rescale, and
+is the weakest of the three verdicts. Whether the rescale, the rank
+or seed noise explains rank 512's lower best lr has not been tested.
+A cross, not a grid; for rank 512 the weight decay was varied at its
+best lr. The best cell is picked on the same two seeds that give the
+three differences; rank 512's best cell has a third seed, run 72 at
+3.27077, which the rule does not use (three-seed mean 3.27098). No
+arm was retuned for 6500 steps. One model size.
 
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
@@ -2133,7 +2285,23 @@ agreement says nothing for the clock (Sec. 2.10).
   0.0074 in all six cells and positive at all 12 seed pairs; its
   spread across cells (sd 0.0006) is what two seeds give. [untested]
   The weight decay of the control and SinkSOAP at their best lr (it
-  was varied at lr 0.04); rank 512 (runs 161–170); 6500 steps.
+  was varied at lr 0.04); 6500 steps.
+- [measured, pre-set rule, 2 seeds] Rank 512 at its best cell of the
+  same cross (Sec. 2.12). Its own setting, lr 0.04 / wd 0.025, is its
+  best; both brackets are closed. Best cell against best cell:
+  control − rank 512 = 0.0026 (0.0024 / 0.0029; verdict "reduced",
+  from 0.0043 with both at lr 0.04), rank 512 − SinkSOAP = 0.0044
+  (0.0039 / 0.0049; "SinkSOAP ahead"), Muon − rank 512 = 0.0078
+  (0.0069 / 0.0086; "rank 512 beats tuned Muon"). [measured,
+  descriptive] At the same cell rank 512 is below the control by
+  0.0023 to 0.0047 and above SinkSOAP by 0.0019 to 0.0047 in all six
+  cells, each at all 12 seed pairs; the spread across cells (sd
+  0.0009) is within what two seeds give (0.0012). From lr 0.04 to
+  0.056 rank 512 ends 0.0003 higher where the control and SinkSOAP
+  end 0.0017 lower. Step time +14.1% against the control on the same
+  node; no wall-clock gain. [untested] Why rank 512's best lr is
+  lower; what the rescale, which of the three arms only rank 512
+  carries, costs it.
 - [measured, pre-set rule, 2 seeds] The first 500 steps of SinkSOAP
   are not needed. The control's update to step 500, then SinkSOAP,
   keeps 98% of the gain (0.85 / 1.11; verdict: keeps), as the windows
@@ -2279,7 +2447,9 @@ agreement says nothing for the clock (Sec. 2.10).
 - The rescale: it slows the start of the rank-0 path (run 114) and
   does not reach the control's final loss (runs 105–107). Do the
   higher-rank arms lose anything to it? Rank 32 ends 0.0009 behind the
-  control without it.
+  control without it. Rank 512, the only tuned arm that carries it,
+  is best at a lower lr than the control and SinkSOAP (Sec. 2.12);
+  rank 512 without the rescale would say whether that is the cause.
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
   does one appear at rank 512? Not planned for the next round: the
@@ -2302,20 +2472,19 @@ agreement says nothing for the clock (Sec. 2.10).
   across lengths tune at each length,
   and one of them has SOAP overtaking Muon only from 8 times the base
   budget (Sec. 8.3).
-- The tuning brackets: closed for Muon, the control and SinkSOAP,
-  each on a cross of six lr / weight-decay cells (2026-12-13, Sec.
-  2.8 and 2.11). Muon's own setting is its best cell; the control and
+- The tuning brackets: closed for Muon, the control, SinkSOAP and
+  rank 512, each on a cross of six lr / weight-decay cells
+  (2026-12-13, Sec. 2.8, 2.11 and 2.12). Muon's own setting is its best cell; the control and
   SinkSOAP are best at lr 0.056 / wd 0.025. Still open there: the
   weight decay of the control and SinkSOAP was varied at lr 0.04, so
   the cells next to their best one in weight decay have not been run.
   An extrapolation puts what they could gain at about 0.0005 and
   0.0003 (Sec. 2.11, Limits); two cells per arm would measure it.
-  Rank 512 has only its base cell. Runs 161–170 (queued 2026-12-10,
-  rule R15 in `runs/rank512_tuning_stats.py`) give it the same six
-  cells, so that rank 512, SinkSOAP, the control and Muon are
-  compared each at its best cell. Rank 512 carries the fixed-norm
-  rescale and the control in that cross does not, which limits the
-  rank-512-against-control reading (first bullet).
+  Rank 512's own setting, lr 0.04 / wd 0.025, is its best cell, with
+  lr 0.056 0.0003 behind, which two seeds do not separate. Rank 512
+  carries the fixed-norm rescale and the control in that cross does
+  not, which limits the rank-512-against-control reading (first
+  bullet).
 - Refresh against rank: a full-rank basis refreshed every 10 steps
   gains more per added millisecond than a low-rank subspace tracked
   every step (Sec. 2.9, descriptive). Where between a refresh every
@@ -2357,15 +2526,16 @@ agreement says nothing for the clock (Sec. 2.10).
   itself. In a 30-step test on one GPU (Sec. 3) rank 512 adds 13% to
   a step and SinkSOAP 92–97% at 16 × 1024 and 24 × 1024, about the
   shares they have at 12 × 768, so a larger model pays only if the
-  gain in steps grows. Planned next, once rank 512 and SinkSOAP are
-  tuned at 124M: a 350M model (24 × 1024) at 8 GPUs, with the
+  gain in steps grows. Planned next, now that rank 512 and SinkSOAP
+  are tuned at 124M: a 350M model (24 × 1024) at 8 GPUs, with the
   step-time comparison made there.
 - NS6 tolerance: the rank-0 control at 6 iterations, and
   spectral-norm Muon at full length (Sec. 2.3).
 - COSMOS hyperparameters (lr=0.04/wd=0.025): tuned over the cross
   for the control and SinkSOAP, which are best at lr 0.056 / wd 0.025
-  (Sec. 2.11). Ranks 32 and 256 have been run at lr 0.04 / wd 0.025
-  only. For rank 512 the cross is queued (runs 161–170).
+  (Sec. 2.11), and for rank 512, which is best at lr 0.04 / wd 0.025
+  (Sec. 2.12). Ranks 32 and 256 have been run at lr 0.04 / wd 0.025
+  only.
 - SOAP-QR spread mechanism: the low-rank-Gram hypothesis needs the
   decisive battery (tolerance-quantized sort, deterministic rerun,
   autotune check).

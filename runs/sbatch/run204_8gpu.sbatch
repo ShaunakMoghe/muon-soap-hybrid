@@ -4,7 +4,7 @@
 #SBATCH --gres=gpu:rtx_pro_6000_blackwell:8
 #SBATCH -c 16
 #SBATCH --mem=400G
-#SBATCH -t 1:00:00
+#SBATCH -t 1:15:00
 #SBATCH -q inferno
 #SBATCH -o runs/sbatch/run204_8gpu_%j.out
 #SBATCH --exclude=atl1-1-03-020-6-0

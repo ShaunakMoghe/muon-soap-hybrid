@@ -1590,14 +1590,18 @@ lrs puts the control's minimum at 0.055 and SinkSOAP's at 0.054. Such
 fits were too flat above the best lr before (Sec. 2.8). The seed gap
 is 0.0001 in two of rank 512's cells (its own setting and wd 0.0125)
 and 0.0010 to 0.0028 in the other four; the control's is 0.0003 to
-0.0020 and SinkSOAP's 0.0006 to 0.0028. Rank 512 carries the
-fixed-norm rescale, and the control in this cross and SinkSOAP do
-not. At the base cell the control ends 0.0008 lower without it (3
-seeds, within noise); at the other cells that has not been measured,
-and what the rescale costs rank 512 itself is untested. T_R
-therefore compares arms that differ in rank and in the rescale, and
-is the weakest of the three verdicts. Whether the rescale, the rank
-or seed noise explains rank 512's lower best lr has not been tested.
+0.0020 and SinkSOAP's 0.0006 to 0.0028. Both rank 512 and SinkSOAP rescale their Sinkhorn-balanced updates to
+the fixed Muon Frobenius norm sqrt(m) (SinkSOAP via
+`scale_update_like_muon`; mandatory in both since Sinkhorn outputs
+unit-norm updates), whereas the control in this cross applies the raw
+NS12 output scaled by sqrt(max(1, m/n)) (shorter on attention over
+steps 2-30, Sec. 2.4). That explains why rank 512 and SinkSOAP lose
+the same 0.12 at step 125 relative to the control as lr rises from
+0.028 to 0.08, and rules out the final norm rescale as a difference
+between rank 512 and SinkSOAP. At the base cell the control ends
+0.0008 lower without fixed-norm rescaling (3 seeds, within noise).
+Whether rank, residual-block scaling, or seed noise explains rank
+512's lower best lr (0.04 vs 0.056) is untested.
 A cross, not a grid; for rank 512 the weight decay was varied at its
 best lr. The best cell is picked on the same two seeds that give the
 three differences; rank 512's best cell has a third seed, run 72 at
@@ -2300,8 +2304,9 @@ agreement says nothing for the clock (Sec. 2.10).
   0.056 rank 512 ends 0.0003 higher where the control and SinkSOAP
   end 0.0017 lower. Step time +14.1% against the control on the same
   node; no wall-clock gain. [untested] Why rank 512's best lr is
-  lower; what the rescale, which of the three arms only rank 512
-  carries, costs it.
+  lower than the control's and SinkSOAP's (both rank 512 and SinkSOAP
+  rescale their Sinkhorn outputs to the fixed Muon Frobenius norm
+  sqrt(m), whereas the control applies raw NS12 scaling).
 - [measured, pre-set rule, 2 seeds] The first 500 steps of SinkSOAP
   are not needed. The control's update to step 500, then SinkSOAP,
   keeps 98% of the gain (0.85 / 1.11; verdict: keeps), as the windows
@@ -2444,12 +2449,15 @@ agreement says nothing for the clock (Sec. 2.10).
 
 ## 10. Open questions
 
-- The rescale: it slows the start of the rank-0 path (run 114) and
-  does not reach the control's final loss (runs 105–107). Do the
-  higher-rank arms lose anything to it? Rank 32 ends 0.0009 behind the
-  control without it. Rank 512, the only tuned arm that carries it,
-  is best at a lower lr than the control and SinkSOAP (Sec. 2.12);
-  rank 512 without the rescale would say whether that is the cause.
+- The fixed-norm rescale: forcing the raw NS12 output to sqrt(m)
+  slows the start of the rank-0 path (run 114) and does not reach the
+  control's final loss (runs 105–107). Both SinkSOAP (via
+  `scale_update_like_muon`) and the track-3 COSMOS rank arms rescale
+  their Sinkhorn outputs to the exact same fixed norm sqrt(m), which
+  is mandatory because Sinkhorn outputs unit-norm matrices — so the
+  final norm rescale does not distinguish rank 512 from SinkSOAP.
+  Why rank 512 peaks at lr 0.04 while SinkSOAP and the control peak
+  at 0.056 (Sec. 2.12) remains open.
 - Per-cell lr: the NorMuon-off cells run at an lr chosen for the
   NorMuon-on version. Does the full-rank overlap survive tuning, and
   does one appear at rank 512? Not planned for the next round: the

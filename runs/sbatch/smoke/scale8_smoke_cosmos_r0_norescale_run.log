@@ -1,0 +1,70 @@
+W1217 21:12:56.352000 1163633 torch/distributed/run.py:803] 
+W1217 21:12:56.352000 1163633 torch/distributed/run.py:803] *****************************************
+W1217 21:12:56.352000 1163633 torch/distributed/run.py:803] Setting OMP_NUM_THREADS environment variable for each process to be 1 in default, to avoid your system being overloaded, please further tune the variable for optimal performance in your application as needed. 
+W1217 21:12:56.352000 1163633 torch/distributed/run.py:803] *****************************************
+logs/654aa7b7-0f62-4669-9767-679fdc0ecf19.txt
+step:0/60 val_loss:10.82584 train_time:0.000s step_avg:nanms
+step:1/60 train_time:33.205s step_avg:33204.95ms
+step:2/60 train_time:34.232s step_avg:17115.95ms
+step:3/60 train_time:35.292s step_avg:11763.87ms
+step:4/60 train_time:36.351s step_avg:9087.87ms
+step:5/60 train_time:37.408s step_avg:7481.54ms
+step:6/60 train_time:38.468s step_avg:6411.33ms
+step:7/60 train_time:39.527s step_avg:5646.77ms
+step:8/60 train_time:40.587s step_avg:5073.42ms
+step:9/60 train_time:41.648s step_avg:4627.56ms
+step:10/60 train_time:42.706s step_avg:4270.63ms
+step:11/60 train_time:43.766s step_avg:3978.77ms
+step:12/60 train_time:44.829s step_avg:3735.74ms
+step:13/60 train_time:45.891s step_avg:3530.05ms
+step:14/60 train_time:46.954s step_avg:3353.84ms
+step:15/60 train_time:48.015s step_avg:3201.01ms
+step:16/60 train_time:49.073s step_avg:3067.06ms
+step:17/60 train_time:50.133s step_avg:2949.00ms
+step:18/60 train_time:51.194s step_avg:2844.11ms
+step:19/60 train_time:52.258s step_avg:2750.42ms
+step:20/60 train_time:53.320s step_avg:2666.00ms
+step:20/60 val_loss:6.14699 train_time:53.364s step_avg:2668.19ms
+step:21/60 train_time:54.400s step_avg:2590.46ms
+step:22/60 train_time:55.462s step_avg:2521.02ms
+step:23/60 train_time:56.524s step_avg:2457.54ms
+step:24/60 train_time:57.587s step_avg:2399.46ms
+step:25/60 train_time:58.647s step_avg:2345.89ms
+step:26/60 train_time:59.711s step_avg:2296.57ms
+step:27/60 train_time:60.774s step_avg:2250.88ms
+step:28/60 train_time:61.841s step_avg:2208.59ms
+step:29/60 train_time:62.905s step_avg:2169.14ms
+step:30/60 train_time:63.967s step_avg:2132.24ms
+step:31/60 train_time:65.032s step_avg:2097.82ms
+step:32/60 train_time:66.095s step_avg:2065.46ms
+step:33/60 train_time:67.155s step_avg:2035.01ms
+step:34/60 train_time:68.219s step_avg:2006.45ms
+step:35/60 train_time:69.286s step_avg:1979.59ms
+step:36/60 train_time:70.348s step_avg:1954.12ms
+step:37/60 train_time:71.409s step_avg:1929.99ms
+step:38/60 train_time:72.476s step_avg:1907.25ms
+step:39/60 train_time:73.541s step_avg:1885.66ms
+step:40/60 train_time:74.607s step_avg:1865.18ms
+step:40/60 val_loss:5.65098 train_time:74.651s step_avg:1064.34ms
+step:41/60 train_time:75.691s step_avg:1846.13ms
+step:42/60 train_time:76.758s step_avg:1827.56ms
+step:43/60 train_time:77.824s step_avg:1809.87ms
+step:44/60 train_time:78.887s step_avg:1792.88ms
+step:45/60 train_time:79.955s step_avg:1776.77ms
+step:46/60 train_time:81.022s step_avg:1761.35ms
+step:47/60 train_time:82.089s step_avg:1746.57ms
+step:48/60 train_time:83.155s step_avg:1732.40ms
+step:49/60 train_time:84.221s step_avg:1718.79ms
+step:50/60 train_time:85.286s step_avg:1705.72ms
+step:51/60 train_time:86.355s step_avg:1693.23ms
+step:52/60 train_time:87.422s step_avg:1681.20ms
+step:53/60 train_time:88.490s step_avg:1669.62ms
+step:54/60 train_time:89.559s step_avg:1658.50ms
+step:55/60 train_time:90.626s step_avg:1647.74ms
+step:56/60 train_time:91.696s step_avg:1637.44ms
+step:57/60 train_time:92.764s step_avg:1627.44ms
+step:58/60 train_time:93.829s step_avg:1617.74ms
+step:59/60 train_time:94.894s step_avg:1608.37ms
+step:60/60 train_time:95.962s step_avg:1599.37ms
+step:60/60 val_loss:5.36598 train_time:96.007s step_avg:1067.79ms
+max_memory_allocated: 68.166 GB

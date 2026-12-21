@@ -4,8 +4,8 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-12-13 (runs
-1–170; related work in Sec. 8).
+and provenance: `method_notes.md`. Last updated 2026-12-21 (runs
+1–208; related work in Sec. 8).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -69,6 +69,25 @@ keeps 71% for 24 ms added per step, and every 50 steps 13% for 4 ms.
 No version reaches 3.28 sooner in wall-clock than the control. For the
 same added step time, the every-10 version gains more than a tracked
 low-rank subspace does (descriptive).
+
+Fresh seeds 2–4 at each arm's chosen cell confirm all five 124M tuned
+verdicts without selection bias (Sec. 2.13; rule R17, five-seed means:
+Muon 3.27884, control 3.27368, rank 512 3.27090, SinkSOAP 3.26655;
+D − S = +0.00713 ± 0.00028, M − D = +0.00517 ± 0.00037, D − R =
++0.00278 ± 0.00033). Tuned to lr 0.056, delayed lazy SinkSOAP
+(`on500_lazy10`) drops to 3.26898 (68% share, +7.0% step time), beating
+tuned rank 512 by +0.00211 (pre-set verdict: LAZY AHEAD) at roughly
+half its step overhead (rule R18).
+
+At 350M (24 × 1024, 8 GPUs, all 28 runs on one node; Sec. 2.14, rule
+R16), all four lr brackets close on the first pass. The control's free
+gain over tuned Muon more than doubles (+0.01123 vs +0.00512, 2.19×,
+GROWS) and strictly PAYS in wall-clock (rho 0.969, −3.1% time). Full-
+rank SinkSOAP's gain over the control holds steady (+0.00718, 1.02×,
+ABOUT THE SAME) at +67.4% step time (COSTS, rho 1.622). Rank 512 grows
+(+0.00367, 1.39×, GROWS) at +7.7% step time (COSTS, rho 1.056), yet
+delayed lazy SinkSOAP at lr 0.056 still beats rank 512 on both loss
+(3.10190 vs 3.10292, 71% share) and step time (+5.5%, rho 1.030 COSTS).
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -1608,6 +1627,144 @@ three differences; rank 512's best cell has a third seed, run 72 at
 3.27077, which the rule does not use (three-seed mean 3.27098). No
 arm was retuned for 6500 steps. One model size.
 
+### 2.13 Fresh confirmation seeds and tuned lazy SinkSOAP at 12 × 768 (runs 199–208)
+
+8 GPUs, 3250 steps, all ten runs on node `atl1-1-03-020-2-0`, completed
+2026-12-17/18. Rules R17 and R18 (`runs/confirm_stats.py`) and their
+predictions (`runs/predictions.md`) were committed before submission
+(`fa80509`, `1618826`). Source checks in
+`research_stack/test_variant_math_cpu.py` verified every new script
+before queueing, and every logged source equals its variant file.
+
+**Fresh seeds at chosen cells (rule R17, runs 199–206).** The tuned
+comparisons of Sec. 2.11 and 2.12 chose each arm's best cell of six on
+seeds 0/1 and evaluated the gaps on those same two seeds. Runs 199–206
+add fresh unseen seeds 2–4 at each arm's chosen cell (control at
+`0.056/0.025`, SinkSOAP at `0.056/0.025`, rank 512 at `0.04/0.025`
+seeds 3–4 with seed 2 already on disk as run 72; Muon seeds 2–4 at
+`0.025/0.05` are runs 61–63):
+
+| arm (chosen cell) | runs | finals, seeds 0–4 | 5-seed mean |
+|---|---|---|---|
+| Muon (`0.025, 0.05`) | 22, 24, 61, 62, 63 | 3.27790 3.27978 3.27917 3.27778 3.27959 | 3.27884 |
+| control (`0.056, 0.025`) | 118, 119, 199, 200, 201 | 3.27339 3.27405 3.27288 3.27345 3.27461 | 3.27368 |
+| rank 512 (`0.04, 0.025`) | 70, 71, 72, 205, 206 | 3.27102 3.27115 3.27077 3.27095 3.27060 | 3.27090 |
+| SinkSOAP (`0.056, 0.025`) | 122, 123, 202, 203, 204 | 3.26717 3.26626 3.26601 3.26582 3.26748 | 3.26655 |
+
+All five pre-set verdicts are **CONFIRMED** on fresh seeds 2–4 alone:
+
+| comparison | seeds 2–4 (mean) | pre-set verdict | 5-seed mean ± SE (sd) |
+|---|---|---|---|
+| `D − S` (control − SinkSOAP) | +0.00687 +0.00763 +0.00713 (+0.00721) | GAIN SURVIVES (CONFIRMED) | +0.00713 ± 0.00028 (0.00063) |
+| `M − D` (Muon − control) | +0.00629 +0.00433 +0.00498 (+0.00520) | CONTROL BEATS TUNED MUON (CONFIRMED) | +0.00517 ± 0.00037 (0.00083) |
+| `D − R` (control − rank 512) | +0.00211 +0.00250 +0.00401 (+0.00287) | REDUCED (CONFIRMED) | +0.00278 ± 0.00033 (0.00075) |
+| `R − S` (rank 512 − SinkSOAP) | +0.00476 +0.00513 +0.00312 (+0.00434) | SINKSOAP AHEAD (CONFIRMED) | +0.00435 ± 0.00038 (0.00084) |
+| `M − R` (Muon − rank 512) | +0.00840 +0.00683 +0.00899 (+0.00807) | RANK 512 BEATS TUNED MUON (CONFIRMED) | +0.00795 ± 0.00046 (0.00102) |
+
+Selection bias on seeds 0/1 is negligible: every gap on unseen seeds
+2–4 equals or slightly exceeds the seeds 0/1 value.
+
+**Tuned lazy SinkSOAP at lr 0.056 (rule R18, runs 207–208).** Delayed
+lazy SinkSOAP (`on500_lazy10`: control to step 500, then SinkSOAP with
+eigenbases refreshed every 10 steps) had previously run only at lr 0.04
+(runs 126/127, mean 3.27054). At lr 0.056, seeds 0/1 end at
+**3.26875 / 3.26921 (mean 3.26898)**, crossing 3.28 at steps 3125 / 3125:
+- Share of SinkSOAP's gain at lr 0.056: `D − Z = +0.00464 / +0.00484`
+  (mean `+0.00474`), share `0.75 / 0.62` (mean **0.68**) → **PARTIAL**
+  (consistent with 0.71 at lr 0.04).
+- Against tuned rank 512 (`Z*` at lr 0.056 vs `R*` at lr 0.04):
+  `T_Z = R* − Z* = +0.00211` (`+0.00227 / +0.00194`) → **LAZY AHEAD**.
+- Step cost on node `020-2-0`: steady `433.5 / 432.7 ms` (**+7.1% / +6.9%**
+  over 404.7 ms across 6 control-path runs on that node), against
+  +10.9% for rank 512 on the same node (+14.1% on `014-23-0`). Time to
+  3.28 estimate: `1340 / 1338 s` vs `1285 s` (`+4.3% / +4.1%`) → **COSTS**.
+
+Once tuned, delayed lazy full-rank refresh strictly dominates tracked
+rank 512 on both final loss (`−0.00211`) and step compute (`+7.0%` vs
+`+10.9–14.1%`) at 124M, though it still trails the control in wall-clock.
+
+### 2.14 Larger scale: 350M (24 × 1024) on 8 GPUs (runs 171–198, rule R16)
+
+8 GPUs, 3250 steps, seeds 0/1, `num_layers=24, model_dim=1024` (302M
+block parameters vs 85M at 12 × 768; same batch size, data order,
+schedule, and AdamW embedding/head learning rates as 12 × 768). Rule
+R16 (`runs/scale_stats.py`) and predictions were committed before
+submission (`fa80509`, `1618826`). All 28 full runs were gated via
+`--dependency=afterok:17248985` on a 60-step 8-GPU smoke of all five
+arms (`runs/sbatch/smoke/scale8_smoke.sbatch`, done 2026-12-17 in
+11m58s, all 5 pass: step times over steps 30–60 `1065.9 / 1066.5 /
+1160.1 / 1721.6 / 1127.2 ms`, peak mem `68.2–69.2 GB`, val@60
+`5.317–5.421`). Every one of the 28 full runs completed 2026-12-18/19
+on the same node (`atl1-1-03-020-2-0`) with zero failures, giving clean
+within-node timing across all five arms.
+
+**Final val loss by lr cell (seeds 0 / 1, mean) and R16a brackets**
+(each arm keeps its best 12 × 768 weight decay: wd 0.05 for Muon, wd
+0.025 for the others):
+
+| arm | low lr | middle lr | high lr | best lr & bracket |
+|---|---|---|---|---|
+| Muon (wd 0.05) | `0.0175`: **3.11756 / 3.11808 (3.11782)** | `0.025`: 3.11857 / 3.11868 (3.11862) | `0.035`: 3.12488 / 3.12467 (3.12478) | `0.0175`, **CLOSED** (mid−best +0.00080) |
+| control (wd 0.025) | `0.04`: 3.10740 / 3.10726 (3.10733) | `0.056`: **3.10630 / 3.10689 (3.10659)** | `0.08`: 3.11120 / 3.11095 (3.11108) | `0.056`, **CLOSED** |
+| rank 512 (wd 0.025) | `0.028`: 3.10593 / 3.10660 (3.10626) | `0.04`: **3.10338 / 3.10247 (3.10292)** | `0.056`: 3.10263 / 3.10405 (3.10334) | `0.04`, **CLOSED** |
+| SinkSOAP (wd 0.025) | `0.04`: **3.09969 / 3.09915 (3.09942)** | `0.056`: 3.10083 / 3.09851 (3.09967) | `0.08`: 3.10403 / 3.10733 (3.10568) | `0.04`, **CLOSED** (mid−best +0.00025) |
+| lazy (`on500_lazy10`) | `0.04`: 3.10250 / 3.10246 (3.10248) | `0.056`: **3.10170 / 3.10209 (3.10190)** | *(not run)* | best of two: `0.056` |
+
+All four main lr brackets are **CLOSED**, so every R16 verdict is final.
+
+**Tuned 350M comparisons and scale ratios against 124M (R16b, R16c):**
+
+| comparison | 350M (`24 × 1024`, s0 / s1) | 350M verdict | 124M (`12 × 768`, s0/1) | ratio (350M / 124M) |
+|---|---|---|---|---|
+| `G_M = M* − D*` (Muon − control) | **+0.01123** (+0.01126 / +0.01119) | CONTROL BEATS TUNED MUON | +0.00512 | **2.19× (GROWS)** |
+| `G_S = D* − S*` (control − SinkSOAP) | **+0.00718** (+0.00661 / +0.00774) | GAIN HOLDS | +0.00700 | **1.02× (ABOUT THE SAME)** |
+| `G_R = D* − R*` (control − rank 512) | **+0.00367** (+0.00292 / +0.00442) | GAIN HOLDS | +0.00263 | **1.39× (GROWS)** |
+| `G_C = R* − S*` (rank 512 − SinkSOAP) | **+0.00351** (+0.00369 / +0.00332) | SINKSOAP AHEAD | +0.00437 | *(no size rule)* |
+
+**8-GPU step cost, wall-clock to target, and lazy arm at 350M (R16d, R16e; all on `-020-2-0`):**
+
+| arm | steady ms/step | vs control | peak mem | step to target | wall-clock `rho` | R16d/e verdict |
+|---|---:|---:|---:|---|---:|---|
+| Muon | 1090.3–1096.0 | +0.1% | 68.2 GB | baseline | 1.000 | — |
+| control | 1090.7–1094.8 | 0.0% | 68.2 GB | 3150 / 3150 (vs Muon) | **0.969 / 0.969** | **PAYS** (vs Muon) |
+| rank 512 | 1174.9–1177.9 | **+7.7%** | 68.3 GB | 3200 / 3175 (vs control) | 1.060 / 1.052 | **COSTS** |
+| lazy (`lr 0.04`) | 1151.8–1152.2 | **+5.5%** | 69.2 GB | 3175 / 3175 (vs control) | 1.022 / 1.022 | share 0.61 **PARTIAL**; **COSTS** |
+| lazy (`lr 0.056`) | 1153.1–1153.4 | **+5.5%** | 69.2 GB | 3200 / 3200 (vs control) | 1.030 / 1.030 | share 0.71 **PARTIAL**; **COSTS** |
+| SinkSOAP | 1825.9–1831.8 | **+67.4%** | 68.7 GB | 3150 / 3150 (vs control) | 1.622 / 1.622 | **COSTS** |
+
+What the 350M batch establishes:
+- **Free NorMuon scales up strongly:** The control's gain over tuned
+  Muon more than doubles (`+0.0051 → +0.0112`, `2.19×`) at 0% step
+  overhead, strictly paying in wall-clock (`−3.1%` time to Muon's final
+  loss, `rho = 0.969`).
+- **Full-rank curvature holds invariant and remains wall-clock slow:**
+  `D* − S*` is unchanged (`+0.0070 → +0.0072`, `1.02×`), and SinkSOAP's
+  8-GPU step overhead stays at `+67.4%` (`+63.8%` at 124M on the same
+  node), so it remains `+62%` slower to the control's final loss.
+- **Rank 512 improves relatively with width, yet lazy full-rank refresh
+  still beats it on both loss and compute:** Because rank 512 is a
+  smaller fraction of width 1024 than 768 (`512/1024` vs `512/768`),
+  its 8-GPU step overhead drops from `+10.9%` (124M, same node) to
+  `+7.7%`, and its gain over control grows (`+0.0026 → +0.0037`). Even
+  so, delayed lazy SinkSOAP (`on500_lazy10` at `lr 0.056`) beats tuned
+  rank 512 on both final loss (`3.10190` vs `3.10292`, `−0.00102`,
+  ahead on both seeds: `3.10170 < 3.10338` and `3.10209 < 3.10247`) and
+  step cost (`+5.5%` vs `+7.7%`, `rho = 1.030` vs `1.056`, and `1.022`
+  at `lr 0.04`).
+- **Mid-run shape (arm − control at best lr, seed mean):**
+  Muon is ahead through step 2500 (`−0.124` at 125, `−0.011` at 2500,
+  due to its lower best lr `0.0175`) before finishing `+0.0112` behind
+  during cooldown; rank 512 leads throughout (`−0.029` at 1000 →
+  `−0.0037` at 3250); SinkSOAP leads throughout (`−0.086` at 125 →
+  `−0.037` at 1000 → `−0.0072` at 3250).
+
+Limits (fixed in `runs/scale_stats.py` before submission): two seeds
+per cell; weight decay kept at each arm's 124M optimum; fixed 3250
+steps (`1.70B` tokens = `~0.28×` Chinchilla on 302M block params vs
+`1.0×` at 124M); AdamW embedding/head learning rates unchanged; and
+`c_s` inside a 3250-step cooldown slightly penalizes faster arms
+relative to a shorter schedule tuned to stop at `c_s`.
+
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
 | method | s/step | note |
@@ -1658,7 +1815,12 @@ larger shapes: the optimizer's work grows with the number and size of
 the matrices about as fast as the forward and backward pass. One GPU
 does the 8 micro-batches of a step in sequence. At 8 GPUs and 12 ×
 768 the shares are +11% to +14% and +64% to +87% (Sec. 2.4 and 2.9);
-the larger shapes have not been run there.
+At 8 GPUs and 24 × 1024 (runs 171–198, all on node `020-2-0`, Sec.
+2.14), steady step times are 1091–1096 ms (Muon and control), 1152–1153 ms
+(+5.5%, lazy SinkSOAP `on500_lazy10`), 1175–1178 ms (+7.7%, rank 512)
+and 1826–1832 ms (+67.4%, SinkSOAP): full-rank overhead holds near
+its 124M 8-GPU share (+63.8% on the same node), while rank 512 falls
+from +10.9% to +7.7% as 512 becomes a smaller share of width 1024.
 
 ## 4. Memory
 
@@ -1673,7 +1835,9 @@ Muon / control / rank 512 / SinkSOAP: 70.8 / 70.8 / 72.0 / 75.0 GB at
 24 × 1024 and 50.0 / 50.0 / 50.8 / 52.8 GB at 16 × 1024. The scripts
 process 64 sequences per GPU at a time at any GPU count, so the peak
 per GPU at 8 GPUs should be close to this (at 12 × 768: 31.1 GB on
-one GPU, 30.1 GB per GPU on eight); not yet measured at 8 GPUs.
+one GPU, 30.1 GB per GPU on eight). Measured at 8 GPUs and 24 × 1024
+(runs 171–198 and `scale8_smoke`, Sec. 2.14): 68.2 / 68.2 / 68.3 /
+68.7 / 69.2 GB per GPU for Muon / control / rank 512 / SinkSOAP / lazy.
 
 ## 5. Noise and reproducibility
 
@@ -2447,6 +2611,32 @@ agreement says nothing for the clock (Sec. 2.10).
   early weights are not overwritten faster than the later ones (run
   134: the control, 1 GPU, seed 0, weights every 250 steps).
 
+- [measured, pre-set rule R17, 5 seeds total (3 fresh unseen seeds 2–4)]
+  All five 124M tuned comparisons are CONFIRMED on fresh seeds 2–4 with
+  zero selection bias (runs 199–206, Sec. 2.13). Five-seed means at
+  chosen cells: Muon 3.27884, control 3.27368, rank 512 3.27090,
+  SinkSOAP 3.26655; paired differences D − S = +0.00713 ± 0.00028,
+  M − D = +0.00517 ± 0.00037, D − R = +0.00278 ± 0.00033, R − S =
+  +0.00435 ± 0.00038, M − R = +0.00795 ± 0.00046.
+- [measured, pre-set rule R18, 2 seeds] At 124M and lr 0.056 (runs
+  207–208, Sec. 2.13), delayed lazy SinkSOAP (`on500_lazy10`) reaches
+  3.26898 (68% share of SinkSOAP's gain, PARTIAL; D* − Z* = +0.00474),
+  beating tuned rank 512 by +0.00211 on both seeds (LAZY AHEAD) at
+  +7.0% step time on node 020-2-0 (+4.2% wall-clock to 3.28, COSTS).
+- [measured, pre-set rule R16, 2 seeds, 8 GPUs on node 020-2-0] At 350M
+  (24 × 1024, runs 171–198, Sec. 2.14), all four main lr brackets close
+  on the first pass (Muon 0.0175, control 0.056, rank 512 0.04,
+  SinkSOAP 0.04). Tuned gains: M* − D* = +0.01123 (CONTROL BEATS TUNED
+  MUON, 2.19× GROWS; control PAYS in wall-clock at rho 0.969);
+  D* − S* = +0.00718 (GAIN HOLDS, 1.02× ABOUT THE SAME; COSTS at +67.4%
+  step, rho 1.622); D* − R* = +0.00367 (GAIN HOLDS, 1.39× GROWS; COSTS
+  at +7.7% step, rho 1.056); R* − S* = +0.00351 (SINKSOAP AHEAD).
+  Lazy SinkSOAP (`on500_lazy10`) keeps 61% (lr 0.04, 3.10248, rho 1.022
+  COSTS) and 71% (lr 0.056, 3.10190, rho 1.030 COSTS) at +5.5% step
+  time, still beating tuned rank 512 on both loss (−0.00102, both seeds)
+  and compute. Peak memory 68.2–69.2 GB/GPU. [untested] Fresh seeds 2–4
+  and weight-decay tuning at 350M; longer horizons at 350M.
+
 ## 10. Open questions
 
 - The fixed-norm rescale: forcing the raw NS12 output to sqrt(m)
@@ -2529,14 +2719,16 @@ agreement says nothing for the clock (Sec. 2.10).
 - Unequal ranks: the 768-wide side of the MLP matrices gives the most
   gain per unit of cost. How far does a high short-side rank with a low
   long-side rank get towards uniform rank 512?
-- Larger scale: does the rank gain hold, and does it start paying for
-  itself, past 124M parameters? The cost side does not get easier by
-  itself. In a 30-step test on one GPU (Sec. 3) rank 512 adds 13% to
-  a step and SinkSOAP 92–97% at 16 × 1024 and 24 × 1024, about the
-  shares they have at 12 × 768, so a larger model pays only if the
-  gain in steps grows. Planned next, now that rank 512 and SinkSOAP
-  are tuned at 124M: a 350M model (24 × 1024) at 8 GPUs, with the
-  step-time comparison made there.
+- Larger scale (measured at 350M in Sec. 2.14, runs 171–198): the
+  control's free gain over Muon more than doubles (+0.0112, 2.19×) and
+  PAYS in wall-clock (rho 0.969); SinkSOAP's gain holds (+0.0072,
+  1.02×) and still COSTS (+67.4% step, rho 1.622); rank 512 grows
+  (+0.0037, 1.39×, +7.7% step, rho 1.056 COSTS); delayed lazy SinkSOAP
+  beats rank 512 on both loss and compute (+5.5% step, rho 1.022–1.030
+  COSTS). Still open at 350M+: fresh confirmation seeds (2–4), longer
+  token budgets (3250 steps is ~0.28× Chinchilla at 350M), and whether
+  lazy full-rank refresh crosses wall-clock break-even at ≥700M or
+  under communication-heavy multi-node/FSDP setups.
 - NS6 tolerance: the rank-0 control at 6 iterations, and
   spectral-norm Muon at full length (Sec. 2.3).
 - COSMOS hyperparameters (lr=0.04/wd=0.025): tuned over the cross

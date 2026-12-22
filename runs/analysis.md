@@ -70,24 +70,27 @@ No version reaches 3.28 sooner in wall-clock than the control. For the
 same added step time, the every-10 version gains more than a tracked
 low-rank subspace does (descriptive).
 
-Fresh seeds 2–4 at each arm's chosen cell confirm all five 124M tuned
-verdicts without selection bias (Sec. 2.13; rule R17, five-seed means:
-Muon 3.27884, control 3.27368, rank 512 3.27090, SinkSOAP 3.26655;
-D − S = +0.00713 ± 0.00028, M − D = +0.00517 ± 0.00037, D − R =
-+0.00278 ± 0.00033). Tuned to lr 0.056, delayed lazy SinkSOAP
-(`on500_lazy10`) drops to 3.26898 (68% share, +7.0% step time), beating
-tuned rank 512 by +0.00211 (pre-set verdict: LAZY AHEAD) at roughly
-half its step overhead (rule R18).
+Three fresh initialization seeds (2–4, same data order) at each arm's
+chosen cell confirm all five 124M tuned verdicts (Sec. 2.13; rule R17,
+five-seed means: Muon 3.27884, control 3.27368, rank 512 3.27090,
+SinkSOAP 3.26655; D − S = +0.00713 ± 0.00028, M − D = +0.00517 ±
+0.00037, D − R = +0.00278 ± 0.00033). Tuned to lr 0.056, delayed lazy
+SinkSOAP (`on500_lazy10`) drops to 3.26898 (68% share, +7.0% step
+time), beating tuned rank 512 by +0.00211 (pre-set verdict: LAZY
+AHEAD) at roughly half its step overhead (rule R18).
 
 At 350M (24 × 1024, 8 GPUs, all 28 runs on one node; Sec. 2.14, rule
 R16), all four lr brackets close on the first pass. The control's free
 gain over tuned Muon more than doubles (+0.01123 vs +0.00512, 2.19×,
-GROWS) and strictly PAYS in wall-clock (rho 0.969, −3.1% time). Full-
-rank SinkSOAP's gain over the control holds steady (+0.00718, 1.02×,
-ABOUT THE SAME) at +67.4% step time (COSTS, rho 1.622). Rank 512 grows
-(+0.00367, 1.39×, GROWS) at +7.7% step time (COSTS, rho 1.056), yet
-delayed lazy SinkSOAP at lr 0.056 still beats rank 512 on both loss
-(3.10190 vs 3.10292, 71% share) and step time (+5.5%, rho 1.030 COSTS).
+GROWS) and PAYS under R16d's crossing-step metric (rho 0.969, inferred
+inside the 3250-step schedule). Full-rank SinkSOAP's gain over the
+control holds steady (+0.00718, 1.02×, ABOUT THE SAME) at +67.4% step
+time (COSTS, rho 1.622). Rank 512 grows (+0.00367, 1.39×, GROWS) at
++7.7% step time (COSTS, rho 1.056). Delayed lazy SinkSOAP at lr 0.056
+ends numerically lower than tuned rank 512 on both seeds (3.10190 vs
+3.10292, −0.00102: +0.00168 / +0.00038; 71% share) at lower step cost
+(+5.5%, rho 1.030 COSTS), though no pre-set rule covers lazy vs rank
+512 at 350M and 0.0010 would be unclear under R18's 0.0015 threshold.
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -1630,9 +1633,9 @@ arm was retuned for 6500 steps. One model size.
 ### 2.13 Fresh confirmation seeds and tuned lazy SinkSOAP at 12 × 768 (runs 199–208)
 
 8 GPUs, 3250 steps, all ten runs on node `atl1-1-03-020-2-0`, completed
-2026-12-17/18. Rules R17 and R18 (`runs/confirm_stats.py`) and their
-predictions (`runs/predictions.md`) were committed before submission
-(`fa80509`, `1618826`). Source checks in
+2026-12-17/18. Rules R17 and R18 (`runs/confirm_stats.py`) were committed before
+submission (`fa80509`, `1618826`); personal predictions were kept in
+gitignored working notes (`runs/predictions.md`, not committed). Source checks in
 `research_stack/test_variant_math_cpu.py` verified every new script
 before queueing, and every logged source equals its variant file.
 
@@ -1661,8 +1664,9 @@ All five pre-set verdicts are **CONFIRMED** on fresh seeds 2–4 alone:
 | `R − S` (rank 512 − SinkSOAP) | +0.00476 +0.00513 +0.00312 (+0.00434) | SINKSOAP AHEAD (CONFIRMED) | +0.00435 ± 0.00038 (0.00084) |
 | `M − R` (Muon − rank 512) | +0.00840 +0.00683 +0.00899 (+0.00807) | RANK 512 BEATS TUNED MUON (CONFIRMED) | +0.00795 ± 0.00046 (0.00102) |
 
-Selection bias on seeds 0/1 is negligible: every gap on unseen seeds
-2–4 equals or slightly exceeds the seeds 0/1 value.
+No detectable selection bias appears on unseen initialization seeds
+2–4 (same data order): every gap equals or slightly exceeds the seeds
+0/1 value.
 
 **Tuned lazy SinkSOAP at lr 0.056 (rule R18, runs 207–208).** Delayed
 lazy SinkSOAP (`on500_lazy10`: control to step 500, then SinkSOAP with
@@ -1688,8 +1692,9 @@ rank 512 on both final loss (`−0.00211`) and step compute (`+7.0%` vs
 8 GPUs, 3250 steps, seeds 0/1, `num_layers=24, model_dim=1024` (302M
 block parameters vs 85M at 12 × 768; same batch size, data order,
 schedule, and AdamW embedding/head learning rates as 12 × 768). Rule
-R16 (`runs/scale_stats.py`) and predictions were committed before
-submission (`fa80509`, `1618826`). All 28 full runs were gated via
+R16 (`runs/scale_stats.py`) was committed before submission
+(`fa80509`, `1618826`); personal predictions were kept in gitignored
+working notes (`runs/predictions.md`, not committed). All 28 full runs were gated via
 `--dependency=afterok:17248985` on a 60-step 8-GPU smoke of all five
 arms (`runs/sbatch/smoke/scale8_smoke.sbatch`, done 2026-12-17 in
 11m58s, all 5 pass: step times over steps 30–60 `1065.9 / 1066.5 /
@@ -1735,22 +1740,26 @@ All four main lr brackets are **CLOSED**, so every R16 verdict is final.
 What the 350M batch establishes:
 - **Free NorMuon scales up strongly:** The control's gain over tuned
   Muon more than doubles (`+0.0051 → +0.0112`, `2.19×`) at 0% step
-  overhead, strictly paying in wall-clock (`−3.1%` time to Muon's final
-  loss, `rho = 0.969`).
+  overhead, passing R16d's `PAYS` bar (`rho = 0.969`, reaching Muon's
+  final loss at step 3150 inside the 3250-step schedule rather than a
+  separate shorter run). Note our harness splits Q, K and V into
+  separate matrices, so this is not the fused-QKV artifact identified
+  by Sengupta et al. (`arXiv:2611.24644`, Sec. 8.1).
 - **Full-rank curvature holds invariant and remains wall-clock slow:**
   `D* − S*` is unchanged (`+0.0070 → +0.0072`, `1.02×`), and SinkSOAP's
   8-GPU step overhead stays at `+67.4%` (`+63.8%` at 124M on the same
   node), so it remains `+62%` slower to the control's final loss.
-- **Rank 512 improves relatively with width, yet lazy full-rank refresh
-  still beats it on both loss and compute:** Because rank 512 is a
-  smaller fraction of width 1024 than 768 (`512/1024` vs `512/768`),
-  its 8-GPU step overhead drops from `+10.9%` (124M, same node) to
-  `+7.7%`, and its gain over control grows (`+0.0026 → +0.0037`). Even
-  so, delayed lazy SinkSOAP (`on500_lazy10` at `lr 0.056`) beats tuned
-  rank 512 on both final loss (`3.10190` vs `3.10292`, `−0.00102`,
-  ahead on both seeds: `3.10170 < 3.10338` and `3.10209 < 3.10247`) and
-  step cost (`+5.5%` vs `+7.7%`, `rho = 1.030` vs `1.056`, and `1.022`
-  at `lr 0.04`).
+- **Rank 512 improves relatively with width; lazy full-rank remains
+  numerically ahead at lower cost:** Because rank 512 is a smaller
+  fraction of width 1024 than 768 (`512/1024` vs `512/768`), its 8-GPU
+  step overhead drops from `+10.9%` (124M, same node) to `+7.7%`, and
+  its gain over control grows (`+0.0026 → +0.0037`). Delayed lazy
+  SinkSOAP (`on500_lazy10` at `lr 0.056`) ends numerically lower on
+  both seeds (`3.10190` vs `3.10292`, `−0.00102`: `+0.00168` on seed 0,
+  `+0.00038` on seed 1) at lower step cost (`+5.5%` vs `+7.7%`,
+  `rho = 1.030` vs `1.056`, and `1.022` at `lr 0.04`). No pre-set rule
+  covers lazy vs rank 512 at 350M, and `+0.0010` would be `UNCLEAR`
+  under R18's 124M threshold (`≥ 0.0015`).
 - **Mid-run shape (arm − control at best lr, seed mean):**
   Muon is ahead through step 2500 (`−0.124` at 125, `−0.011` at 2500,
   due to its lower best lr `0.0175`) before finishing `+0.0112` behind
@@ -2023,6 +2032,15 @@ Other published results that bear on this:
   interpolated between the two lengths of Sec. 2.7 (log-linear 2.8%,
   linear 4.0%), for the step on the rectangular matrices only and 12
   Newton-Schulz iterations.
+- Fused QKV vs split Q, K, V (added 2026-12-21). Sengupta, Wang and
+  Brunswic (`arXiv:2611.24644`, 124M and 355M) find that fusing Q, K
+  and V into one matrix inflates NorMuon's apparent gain over Muon
+  because Muon couples their updates when orthogonalizing the fused
+  block, and splitting Q, K, V recovers substantial loss on its own.
+  Our Track-3 harness already defines `q`, `k` and `v` as separate
+  square `Linear(dim, dim)` matrices, so the control's `+0.0052` (124M)
+  and `+0.0112` (350M) gains over Muon are measured without the
+  fused-QKV confound (and come solely from the rectangular MLP blocks).
 - The NorMuon step on square matrices. The NorMuon paper notes that
   under exact orthogonalization every row norm is 1 when m ≤ n, so the
   step does nothing there, and reports that with five Newton-Schulz
@@ -2156,6 +2174,17 @@ Published:
   λ)): a final training loss of 3.325 against 3.285 for Muon, on a
   model with 22M non-embedding parameters, in the one comparison it
   reports.
+- Over-stepping top singular directions and cooldown spectral tilt
+  (added 2026-12-21). Sengupta, Wang and Brunswic (`arXiv:2611.24644`)
+  measure local curvature via held-out gradients and HVPs at 124M/355M
+  and find Muon over-steps the high-curvature top singular directions
+  while under-stepping the tail — agreeing in sign with Spectral
+  Allocation and opposite in sign to SinkSOAP's attention damping
+  (Sec. 2.5). They introduce a matmul-only `σ^{-1/4}` spectral tilt
+  applied during cooldown that stacks additively with NorMuon (+0.0188
+  nats at 355M), making it an important cheap competitor to full-matrix
+  curvature and directly relevant to whether late curvature gains come
+  from cooldown specifically.
 - The loss-optimal profile. Spectral Allocation estimates the
   loss-optimal step along each singular direction of Muon's momentum
   (a 64M modded-NanoGPT, held-out batches, a local quadratic
@@ -2270,6 +2299,9 @@ not explained.
   Outperforms Adam, and How to Improve Muon", arXiv:2608.25990v1.
 - Mousse: Zhang et al., "Mousse: Rectifying the Geometry of Muon with
   Curvature-Aware Preconditioning", arXiv:2603.09697v2.
+- Equal Steps, Unequal Curvature (added 2026-12-21, checked via arXiv
+  summary/abstract): Sengupta, Wang and Brunswic, "Equal Steps,
+  Unequal Curvature: Where Muon's Update Goes Wrong", arXiv:2611.24644.
 - For Sec. 8.8, read on 2026-12-10 from the arXiv pages (the abstract
   page where nothing else is said; an HTML page was read in part):
   Wang and Aitchison, "How to set AdamW's weight decay as you scale
@@ -2612,8 +2644,8 @@ agreement says nothing for the clock (Sec. 2.10).
   134: the control, 1 GPU, seed 0, weights every 250 steps).
 
 - [measured, pre-set rule R17, 5 seeds total (3 fresh unseen seeds 2–4)]
-  All five 124M tuned comparisons are CONFIRMED on fresh seeds 2–4 with
-  zero selection bias (runs 199–206, Sec. 2.13). Five-seed means at
+  All five 124M tuned comparisons are CONFIRMED on fresh unseen
+  initialization seeds 2–4 (same data order; runs 199–206, Sec. 2.13). Five-seed means at
   chosen cells: Muon 3.27884, control 3.27368, rank 512 3.27090,
   SinkSOAP 3.26655; paired differences D − S = +0.00713 ± 0.00028,
   M − D = +0.00517 ± 0.00037, D − R = +0.00278 ± 0.00033, R − S =
@@ -2633,8 +2665,9 @@ agreement says nothing for the clock (Sec. 2.10).
   at +7.7% step, rho 1.056); R* − S* = +0.00351 (SINKSOAP AHEAD).
   Lazy SinkSOAP (`on500_lazy10`) keeps 61% (lr 0.04, 3.10248, rho 1.022
   COSTS) and 71% (lr 0.056, 3.10190, rho 1.030 COSTS) at +5.5% step
-  time, still beating tuned rank 512 on both loss (−0.00102, both seeds)
-  and compute. Peak memory 68.2–69.2 GB/GPU. [untested] Fresh seeds 2–4
+  time; descriptively, lr 0.056 ends −0.00102 below tuned rank 512
+  (+0.00168 / +0.00038 by seed; no pre-set rule at 350M, unclear under
+  R18's 0.0015 threshold) at lower step cost (+5.5% vs +7.7%). Peak memory 68.2–69.2 GB/GPU. [untested] Fresh seeds 2–4
   and weight-decay tuning at 350M; longer horizons at 350M.
 
 ## 10. Open questions
@@ -2724,7 +2757,8 @@ agreement says nothing for the clock (Sec. 2.10).
   PAYS in wall-clock (rho 0.969); SinkSOAP's gain holds (+0.0072,
   1.02×) and still COSTS (+67.4% step, rho 1.622); rank 512 grows
   (+0.0037, 1.39×, +7.7% step, rho 1.056 COSTS); delayed lazy SinkSOAP
-  beats rank 512 on both loss and compute (+5.5% step, rho 1.022–1.030
+  ends numerically below rank 512 (−0.00102, not pre-set / unclear at
+  0.0015 bar) at lower step cost (+5.5% vs +7.7%, rho 1.022–1.030
   COSTS). Still open at 350M+: fresh confirmation seeds (2–4), longer
   token budgets (3250 steps is ~0.28× Chinchilla at 350M), and whether
   lazy full-rank refresh crosses wall-clock break-even at ≥700M or

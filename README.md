@@ -108,8 +108,8 @@ Headline findings (runs 1–208; caveats in `runs/analysis.md`):
   0.0010, and rank 512, which adds 43 ms, gains 0.0043. That
   comparison is descriptive: the arms differ in more than rank and
   refresh, and state and communication are not compared.
-- Unseen confirmation seeds (2–4) confirm all five 124M tuned verdicts
-  with zero selection bias (`runs/analysis.md` Sec. 2.13, rule R17):
+- Unseen initialization seeds (2–4, same data order) confirm all five
+  124M tuned verdicts (`runs/analysis.md` Sec. 2.13, rule R17):
   five-seed means are Muon 3.27884, control 3.27368, rank 512 3.27090,
   SinkSOAP 3.26655 (paired D − S = +0.00713 ± 0.00028, M − D =
   +0.00517 ± 0.00037, D − R = +0.00278 ± 0.00033). Tuned to lr 0.056,
@@ -119,13 +119,14 @@ Headline findings (runs 1–208; caveats in `runs/analysis.md`):
 - Scaling to 350M (`24 × 1024`, 8 GPUs, 28 runs all on one node; Sec.
   2.14, rule R16) closes all four lr brackets on the first pass and
   preserves the hierarchy. The control's free gain over tuned Muon more
-  than doubles (+0.01123 vs +0.00512, 2.19×, GROWS) and strictly PAYS
-  in wall-clock (rho 0.969, −3.1% time). SinkSOAP's gain over the
-  control holds invariant (+0.00718, 1.02×) at +67.4% step time (COSTS,
-  rho 1.622). Rank 512 grows (+0.00367, 1.39×) and drops to +7.7% step
-  overhead (COSTS, rho 1.056), yet delayed lazy SinkSOAP at lr 0.056
-  still beats it on both loss (3.10190 vs 3.10292, 71% share) and step
-  time (+5.5%, rho 1.030 COSTS).
+  than doubles (+0.01123 vs +0.00512, 2.19×, GROWS) and PAYS under R16d's
+  crossing-step metric (rho 0.969 inside the 3250-step schedule).
+  SinkSOAP's gain over the control holds invariant (+0.00718, 1.02×) at
+  +67.4% step time (COSTS, rho 1.622). Rank 512 grows (+0.00367, 1.39×)
+  and drops to +7.7% step overhead (COSTS, rho 1.056); delayed lazy
+  SinkSOAP at lr 0.056 ends numerically lower on both seeds (3.10190 vs
+  3.10292, −0.00102, unclear under R18's 0.0015 bar; 71% share) at
+  lower step cost (+5.5%, rho 1.030 COSTS).
 - Every arm's lead over Muon is built early. Measured in steps along
   the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
   at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
@@ -271,7 +272,8 @@ rank 512 on both loss (+0.00211, LAZY AHEAD) and step time (+7.0% vs
 Muon doubles (+0.01123, PAYS at rho 0.969), SinkSOAP − control holds
 (+0.00718, +67.4% step, COSTS), rank 512 grows (+0.00367, +7.7% step,
 COSTS), and lazy SinkSOAP (`lr 0.056`, 3.10190, +5.5% step, 71% share,
-rho 1.030 COSTS) still beats rank 512 on both loss and compute
+rho 1.030 COSTS) ends numerically below rank 512 (−0.00102, no
+pre-set 350M comparison) at lower step cost
 (`runs/analysis.md` Sec. 2.13 and 2.14).
 Next: ICML 2027 paper draft and figures (optional polish: 350M fresh
 confirmation seeds 2–4 or constant-lr switch control).

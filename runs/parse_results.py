@@ -4,13 +4,32 @@ Usage: python3 runs/parse_results.py [run numbers...]   (default 20-69)
 Per run: crossing = first validated step with val_loss <= 3.28; final =
 val at the last step; wall = final train_time / steps; steady = slope of
 train_time over steps 1000..last (375..500 for 500-step runs); node from
-the newest runs/sbatch/runN_8gpu_<job>.out; code = logged source equals
+the newest runs/sbatch/runN_8gpu_<job>.out (falling back to runs/runs.csv
+so clean clones without gitignored .out files preserve per-node timings); code = logged source equals
 the variant script named in runs/sbatch/runN_8gpu.sbatch.
 """
-import glob, json, os, re, sys
+import csv, glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VAL = re.compile(r"^step:(\d+)/(\d+) val_loss:([\d.]+|nan|inf) train_time:([\d.]+)s")
+
+
+_CSV_NODES = None
+
+
+def _csv_node(n):
+    global _CSV_NODES
+    if _CSV_NODES is None:
+        _CSV_NODES = {}
+        csv_path = os.path.join(ROOT, "runs", "runs.csv")
+        if os.path.exists(csv_path):
+            with open(csv_path, newline="") as f:
+                for row in csv.DictReader(f):
+                    rm = re.match(r"^run(\d+)$", row.get("run_id", ""))
+                    nm = re.search(r"\b(atl1-[0-9-]+)\b", row.get("notes", ""))
+                    if rm and nm:
+                        _CSV_NODES[int(rm.group(1))] = nm.group(1)
+    return _CSV_NODES.get(n)
 
 
 def parse(n):
@@ -45,9 +64,11 @@ def parse(n):
         o = open(outs[-1], errors="replace").read()
         r["job"] = int(re.search(r"_(\d+)\.out$", outs[-1])[1])
         m = re.search(r"^Nodes:\s+(\S+)", o, re.M)
-        r["node"] = m[1] if m else None
+        r["node"] = m[1] if m else _csv_node(n)
         r["preflight"] = "GPU_PREFLIGHT_OK 8" in o
         r["done_marker"] = f"RUN{n}_8GPU_DONE" in o
+    else:
+        r["node"] = _csv_node(n)
     sb = f"{ROOT}/runs/sbatch/run{n}_8gpu.sbatch"
     if os.path.exists(sb) and r["uuid"]:
         m = re.search(r"\$PROJ/(variants/\S+\.py)", open(sb).read())

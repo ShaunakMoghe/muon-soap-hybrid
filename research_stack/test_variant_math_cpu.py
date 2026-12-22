@@ -895,6 +895,67 @@ def test_lazy(sink, on500, lazy, k_file, ctl):
           f"k=3 moves weights by {moved:.2e}")
 
 
+def test_sources_constlr():
+    pairs = [
+        ("cosmos_r0_norescale_seed0.py", "cosmos_r0_norescale_constlr_seed0.py", None),
+        ("cosmos_r0_norescale_seed1.py", "cosmos_r0_norescale_constlr_seed1.py", None),
+        ("cosmos_r0_norescale_seed2.py", "cosmos_r0_norescale_constlr_seed2.py", None),
+        ("sinksoap_seed0.py", "sinksoap_constlr_seed0.py", None),
+        ("sinksoap_seed1.py", "sinksoap_constlr_seed1.py", None),
+        ("sinksoap_seed2.py", "sinksoap_constlr_seed2.py", None),
+        ("sinksoap_off1250_seed0.py", "sinksoap_off1250_constlr_seed0.py", None),
+        ("sinksoap_off1250_seed1.py", "sinksoap_off1250_constlr_seed1.py", None),
+        ("sinksoap_off1250_seed0.py", "sinksoap_off1250_constlr_seed2.py", 2),
+        ("sinksoap_on1250_seed0.py", "sinksoap_on1250_constlr_seed0.py", None),
+        ("sinksoap_on1250_seed1.py", "sinksoap_on1250_constlr_seed1.py", None),
+        ("sinksoap_on1250_seed0.py", "sinksoap_on1250_constlr_seed2.py", 2),
+    ]
+    for base, new, s in pairs:
+        b = open(V + base).read()
+        n = open(V + new).read()
+        exp = b.replace("    def set_hparams(step, cooldown_frac=0.7):", "    def set_hparams(step, cooldown_frac=0.0):", 1)
+        if s is not None:
+            exp = exp.replace(
+                "    torch.manual_seed(0)\n    torch.cuda.manual_seed_all(0)",
+                f"    torch.manual_seed({s})\n    torch.cuda.manual_seed_all({s})",
+                1,
+            )
+        assert n == exp, f"constlr diff mismatch: {new}"
+    print(f"sources (const-lr): {len(pairs)} new scripts differ from their base only in cooldown_frac=0.0 (and seed=2 for s2)")
+
+
+def test_sources_ns5():
+    pairs = [
+        ("baseline_lr0175_seed0.py", "baseline_ns5_lr0175_seed0.py"),
+        ("baseline_lr0175_seed1.py", "baseline_ns5_lr0175_seed1.py"),
+        ("baseline_seed0.py", "baseline_ns5_seed0.py"),
+        ("baseline_seed1.py", "baseline_ns5_seed1.py"),
+        ("baseline_lr035_seed0.py", "baseline_ns5_lr035_seed0.py"),
+        ("baseline_lr035_seed1.py", "baseline_ns5_lr035_seed1.py"),
+        ("cosmos_r0_norescale_seed0.py", "cosmos_r0_norescale_ns5_seed0.py"),
+        ("cosmos_r0_norescale_seed1.py", "cosmos_r0_norescale_ns5_seed1.py"),
+        ("cosmos_r0_norescale_lr056_seed0.py", "cosmos_r0_norescale_ns5_lr056_seed0.py"),
+        ("cosmos_r0_norescale_lr056_seed1.py", "cosmos_r0_norescale_ns5_lr056_seed1.py"),
+        ("cosmos_r0_norescale_lr080_seed0.py", "cosmos_r0_norescale_ns5_lr080_seed0.py"),
+        ("cosmos_r0_norescale_lr080_seed1.py", "cosmos_r0_norescale_ns5_lr080_seed1.py"),
+        ("baseline_lr0175_m24x1024_seed0.py", "baseline_ns5_lr0175_m24x1024_seed0.py"),
+        ("baseline_lr0175_m24x1024_seed1.py", "baseline_ns5_lr0175_m24x1024_seed1.py"),
+        ("baseline_m24x1024_seed0.py", "baseline_ns5_m24x1024_seed0.py"),
+        ("baseline_m24x1024_seed1.py", "baseline_ns5_m24x1024_seed1.py"),
+        ("cosmos_r0_norescale_m24x1024_seed0.py", "cosmos_r0_norescale_ns5_m24x1024_seed0.py"),
+        ("cosmos_r0_norescale_m24x1024_seed1.py", "cosmos_r0_norescale_ns5_m24x1024_seed1.py"),
+        ("cosmos_r0_norescale_lr056_m24x1024_seed0.py", "cosmos_r0_norescale_ns5_lr056_m24x1024_seed0.py"),
+        ("cosmos_r0_norescale_lr056_m24x1024_seed1.py", "cosmos_r0_norescale_ns5_lr056_m24x1024_seed1.py"),
+    ]
+    old = "    a, b, c = 2, -1.5, 0.5\n    for _ in range(12):"
+    new_s = "    a, b, c = (3.4445, -4.7750, 2.0315)\n    for _ in range(5):"
+    for base, new in pairs:
+        b = open(V + base).read()
+        n = open(V + new).read()
+        assert n == b.replace(old, new_s, 1), f"ns5 diff mismatch: {new}"
+    print(f"sources (stock NS5): {len(pairs)} new scripts differ from their NS12 base only in (3.4445,-4.7750,2.0315) and 5 iterations")
+
+
 def main():
     torch.set_num_threads(4)
     r32 = load(V + "cosmos_r32_seed0.py")
@@ -930,6 +991,8 @@ def main():
     test_sources_m24x1024()
     test_sources_fresh_seeds()
     test_sources_lazy_lr056()
+    test_sources_constlr()
+    test_sources_ns5()
     print("VARIANT_MATH_OK")
 
 

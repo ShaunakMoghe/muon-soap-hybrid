@@ -1,0 +1,3 @@
+run222 stock NS5 Muon lr 0.0175 wd 0.05 seed1 8-GPU @ HEAD
+variant: variants/train_gpt_baseline_ns5_lr0175_seed1.py
+8 GPUs, 3250 steps, ckpt OFF (world_size assert)

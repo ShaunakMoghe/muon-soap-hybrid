@@ -6,7 +6,7 @@ Muon-family vs SOAP-family optimizers on modded-NanoGPT Track 3 (124M
 parameters, 3250 steps) to find out, and to identify concrete hybrid
 ingredients.
 
-Headline findings (runs 1–208; caveats in `runs/analysis.md`):
+Headline findings (runs 1–240; caveats in `runs/analysis.md`):
 
 - The COSMOS track-3 variant beats Muon by a small, well-resolved
   margin: 0.0026 lower final loss and 25–50 fewer steps to 3.28 on all
@@ -127,6 +127,20 @@ Headline findings (runs 1–208; caveats in `runs/analysis.md`):
   SinkSOAP at lr 0.056 ends numerically lower on both seeds (3.10190 vs
   3.10292, −0.00102, unclear under R18's 0.0015 bar; 71% share) at
   lower step cost (+5.5%, rho 1.030 COSTS).
+- Non-persistence holds without cooldown (`runs/analysis.md` Sec. 2.15,
+  rule R19, 3 seeds, constant lr 0.04, `cooldown_frac=0.0`): switching
+  SinkSOAP off at step 1250 loses 100% of its gain (tail 3000–3250
+  share −0.09, LOST), while switching it on at step 1250 earns 106%
+  (LATE GAIN; sum 0.97; joint verdict RENTED AT CONSTANT LR). Curvature
+  is rented, not bought; linear cooldown in Sec. 2.6 merely freezes
+  relaxation mid-way at ~36%.
+- Every headline holds against canonical stock 5-step Muon
+  `(3.4445, −4.7750, 2.0315)` at both 124M and 350M (`runs/analysis.md`
+  Sec. 2.16, rule R20, 2 seeds): at 124M (both brackets CLOSED), stock
+  NS5 Muon (3.27897) and NS5 control (3.27419) are LEVEL with Track-3
+  NS12 (`G_M5 = +0.00479`, `G_S5 = +0.00747`, GAIN SURVIVES); at 350M,
+  `G_M5 = +0.01155` (2.41×, CONTROL BEATS STOCK MUON) and `G_S5 =
+  +0.00611` (GAIN SURVIVES), while NS5 saves 0.5–1.2% per step.
 - Every arm's lead over Muon is built early. Measured in steps along
   the reference curve, SinkSOAP is 61 steps ahead of Muon (same lr/wd)
   at step 500, 101 at step 1250 and 98 at step 3000; rank 512 and the
@@ -275,8 +289,16 @@ COSTS), and lazy SinkSOAP (`lr 0.056`, 3.10190, +5.5% step, 71% share,
 rho 1.030 COSTS) ends numerically below rank 512 (−0.00102, no
 pre-set 350M comparison) at lower step cost
 (`runs/analysis.md` Sec. 2.13 and 2.14).
-Next: ICML 2027 paper draft and figures (optional polish: 350M fresh
-confirmation seeds 2–4 or constant-lr switch control).
+Measured 2026-12-22/23 (runs 209–240 and `batch209_smoke`, rules R19
+and R20 in `runs/constlr_stats.py` and `runs/ns5_stats.py`, all 33
+jobs on node 020-2-0): constant-lr switching at step 1250 gives −0.09
+(LOST) for off@1250 and +1.06 (LATE GAIN) for on@1250 (joint verdict
+RENTED AT CONSTANT LR); canonical stock 5-step Muon and NS5 control
+leave every headline intact at both 124M (`G_M5 +0.00479`, `G_S5
++0.00747`) and 350M (`G_M5 +0.01155`, `G_S5 +0.00611`, GAIN SURVIVES;
+`runs/analysis.md` Sec. 2.15 and 2.16).
+Next: experiments complete (240 runs); writing ICML 2027 manuscript and
+figures.
 Open: the weight decay of the control and SinkSOAP was varied at lr
 0.04 and not at their best lr, why rank 512's best lr is lower than
 theirs is not known, and no arm was retuned for 6500 steps. Cadences

@@ -1,0 +1,16 @@
+logs/56639cf6-6694-4534-906d-2f76ade24267.txt
+step:0/12 val_loss:10.82584 train_time:0.000s step_avg:nanms
+step:1/12 train_time:14.904s step_avg:14904.08ms
+step:2/12 train_time:16.750s step_avg:8375.22ms
+step:3/12 train_time:18.701s step_avg:6233.81ms
+step:4/12 train_time:20.658s step_avg:5164.45ms
+step:5/12 train_time:22.614s step_avg:4522.74ms
+step:6/12 train_time:24.572s step_avg:4095.25ms
+step:7/12 train_time:26.534s step_avg:3790.60ms
+step:8/12 train_time:28.502s step_avg:3562.74ms
+step:9/12 train_time:30.475s step_avg:3386.09ms
+step:10/12 train_time:32.450s step_avg:3244.99ms
+step:11/12 train_time:34.429s step_avg:3129.88ms
+step:12/12 train_time:36.411s step_avg:3034.24ms
+step:12/12 val_loss:6.42401 train_time:36.411s step_avg:3034.26ms
+max_memory_allocated: 30.965 GB

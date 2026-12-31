@@ -4,8 +4,8 @@ Track-3 optimizer comparisons on 1 GPU plus paired 8-GPU experiments
 and an analytical distributed-cost model, asking whether curvature
 information can buy step-efficiency at Muon-like cost. Rig: RTX PRO
 6000 Blackwell 96GB (PACE Phoenix). Run ledger: `runs.csv`. Methods
-and provenance: `method_notes.md`. Last updated 2026-12-21 (runs
-1–208; related work in Sec. 8).
+and provenance: `method_notes.md`. Last updated 2026-12-31 (runs
+1–240; related work in Sec. 8).
 
 "COSMOS (track-3 variant)" in this file means the optimizer as adapted
 in the upstream fork: 4-block subspace Sinkhorn + Newton-Schulz on the
@@ -91,6 +91,22 @@ ends numerically lower than tuned rank 512 on both seeds (3.10190 vs
 3.10292, −0.00102: +0.00168 / +0.00038; 71% share) at lower step cost
 (+5.5%, rho 1.030 COSTS), though no pre-set rule covers lazy vs rank
 512 at 350M and 0.0010 would be unclear under R18's 0.0015 threshold.
+
+Two final reviewer-proofing controls (Sec. 2.15–2.16; rules R19 and
+R20 committed before submission) resolve the two sharpest confounds.
+First, at constant learning rate (`cooldown_frac=0.0`, 124M, 3 seeds),
+switching SinkSOAP off at step 1250 retains none of its gain (share
+−0.09, verdict LOST) while switching it on at step 1250 earns 106% of
+the full gain (verdict LATE GAIN; joint verdict RENTED AT CONSTANT
+LR). Non-persistence is therefore not a cooldown artifact: linear
+cooldown in Sec. 2.6 merely froze relaxation mid-way at 36%, whereas
+constant LR lets loss relax completely to the currently active
+optimizer within ~1250 steps. Second, replacing Track-3's 12-step
+`(2, −1.5, 0.5)` Newton-Schulz baseline with canonical stock 5-step
+Muon `(3.4445, −4.7750, 2.0315)` leaves every headline verdict intact
+at both 124M (`G_M5 = +0.00479`, `G_S5 = +0.00747`, both NS5 arms
+LEVEL with NS12) and 350M (`G_M5 = +0.01155`, `G_S5 = +0.00611`, both
+GAIN SURVIVES well above the 0.0035 bar).
 
 Where the full-rank update differs from Muon's, and when, is mapped
 from saved optimizer states in Sec. 2.5: no small subspace holds the
@@ -1774,6 +1790,109 @@ steps (`1.70B` tokens = `~0.28×` Chinchilla on 302M block params vs
 `c_s` inside a 3250-step cooldown slightly penalizes faster arms
 relative to a shorter schedule tuned to stop at `c_s`.
 
+### 2.15 Constant-LR switch test: curvature is rented, not bought (runs 209–220, rule R19)
+
+12 × 768, 8 GPUs, 3250 steps, seeds 0–2, block-matrix lr 0.04 / wd
+0.025, `cooldown_frac=0.0` (constant lr throughout instead of linear
+cooldown from step 975). All 12 runs completed 2026-12-22 on node
+`atl1-1-03-020-2-0`, gated behind a 1-GPU 12-step smoke (`batch209_smoke`,
+job `17469653`, all 5 arms passed in 5m44s). Rule R19 (`runs/constlr_stats.py`)
+was committed before submission (`ac3f1f3`); personal predictions were
+kept in gitignored `runs/predictions.md`. Every script differs from its
+Track-3 base only in `cooldown_frac=0.0` (and seed 2 for `s2`), verified
+by `test_sources_constlr`, and every logged source equals its variant file.
+
+Why. In Sec. 2.6, cooldown starts at step 975, so switching SinkSOAP on
+or off at step 1250 was confounded with the cooldown phase. Running the
+exact same step-1250 switches at constant lr separates non-persistence
+("curvature is rented, not bought") from a cooldown-specific effect.
+
+Primary endpoint: mean `val_loss` over the 11 validation checkpoints in
+steps 3000–3250 (every 25 steps, to average out single-step constant-lr
+jitter), with single-step `val@3250` reported alongside as a check:
+
+| arm (`lr 0.04` constant) | tail 3000–3250, s0 / s1 / s2 (mean) | single-step `3250` (mean) | share (`tail` / `3250`) | R19 verdict |
+|---|---|---|---|---|
+| control (`D`) | 3.47736 / 3.47762 / 3.47772 (**3.47757**) | 3.47296 | 0 | — |
+| SinkSOAP (`S`) | 3.46958 / 3.46986 / 3.47003 (**3.46982**) | 3.46541 | 1 (`D−S = +0.00774`) | — |
+| Off@1250 (`S → D`) | 3.47862 / 3.47854 / 3.47764 (**3.47827**) | 3.47414 | **−0.09** (−0.16/−0.12/+0.01) / −0.25 | **LOST** |
+| On@1250 (`D → S`) | 3.46870 / 3.46937 / 3.46999 (**3.46935**) | 3.46416 | **+1.06** (+1.11/+1.06/+1.01) / +1.22 | **LATE GAIN** |
+
+- **Joint pre-set verdict: `RENTED AT CONSTANT LR`** (identical on both
+  the primary 11-checkpoint tail mean and single-step `3250`).
+- **Precondition and additivity:** `D − S = +0.00778 / +0.00776 / +0.00769`
+  (mean `+0.00774`, remarkably tight across all 3 seeds, well above the
+  `0.0040` bar); `share_off + share_on = 0.97` (`−0.09 + 1.06`).
+- **Pre-switch sanity checks:** over steps 250–1250, `max|Off − S|` is
+  `0.00681 / 0.00458 / 0.00437` and `max|On − D|` is `0.00440 / 0.00398 /
+  0.00397` across seeds 0–2 (all well inside the pre-set `0.015` band).
+
+Trajectory of `arm − control` over training (3-seed mean):
+
+| step | 125 | 250 | 500 | 1000 | 1250 | 1500 | 2000 | 2500 | 3000 | 3250 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SinkSOAP (`S`) | −0.0397 | −0.0311 | −0.0150 | −0.0101 | −0.0085 | −0.0090 | −0.0081 | −0.0086 | −0.0070 | −0.0076 |
+| Off@1250 | −0.0397 | −0.0284 | −0.0148 | −0.0108 | −0.0086 | −0.0089 | −0.0026 | −0.0014 | +0.0005 | +0.0012 |
+| On@1250 | +0.0019 | −0.0023 | −0.0005 | −0.0007 | +0.0023 | +0.0011 | −0.0038 | −0.0072 | −0.0083 | −0.0088 |
+
+Reading. Non-persistence is **not** a cooldown artifact. At constant lr,
+`Off@1250` loses 100% of its `−0.0086` lead within ~1250 steps, and
+`On@1250` builds 100% of SinkSOAP's steady-state offset from scratch
+over the same ~1250-step timescale. Comparing Sec. 2.6 with Sec. 2.15
+explains the earlier `36% / 68%` split: linear cooldown freezes
+relaxation mid-way as the lr decays toward zero, trapping roughly a
+third of the pre-switch offset in the final weights; without cooldown,
+relaxation runs to completion (`0% / 100%`).
+
+### 2.16 Stock 5-step Muon and NorMuon baselines at 124M and 350M (runs 221–240, rule R20)
+
+8 GPUs, 3250 steps, seeds 0/1, all 20 runs completed 2026-12-22/23 on
+node `atl1-1-03-020-2-0`. Rule R20 (`runs/ns5_stats.py`) was committed
+before submission (`ac3f1f3`). Each script differs from its Track-3 NS12
+base only in replacing `zeropower_via_newtonschulz5`'s 12-step
+`(2, −1.5, 0.5)` polynomial with canonical stock 5-step Muon
+`(3.4445, −4.7750, 2.0315)`, verified by `test_sources_ns5`, and every
+logged source equals its variant file.
+
+**R20a — 124M (`12 × 768`, runs 221–232, both 3-point brackets CLOSED):**
+
+| arm (stock NS5) | low lr | middle lr | high lr | best cell & bracket |
+|---|---|---|---|---|
+| Stock NS5 Muon (`M5`, wd 0.05) | `0.0175`: 3.28271 / 3.28355 (3.28313) | `0.025`: **3.27800 / 3.27995 (3.27897)** | `0.035`: 3.28103 / 3.28336 (3.28220) | `0.025`, **CLOSED** |
+| Stock NS5 control (`D5`, wd 0.025) | `0.04`: 3.27527 / 3.27711 (3.27619) | `0.056`: **3.27506 / 3.27332 (3.27419)** | `0.08`: 3.27472 / 3.27545 (3.27508) | `0.056`, **CLOSED** |
+
+- `M12* − M5* = −0.00013` (`−0.00010 / −0.00017`) → **LEVEL** (`3.27884` vs `3.27897`).
+- `D12* − D5* = −0.00047` (`−0.00167 / +0.00073`) → **LEVEL** (`3.27372` vs `3.27419`).
+- `G_M5 = M5* − D5* = +0.00479` (`+0.00294 / +0.00663`) → **CONTROL BEATS STOCK MUON** (matching NS12's `+0.00512`).
+- `G_S5 = D5* − S12* = +0.00747` (`+0.00789 / +0.00706`) → **GAIN SURVIVES** (more than 2× the pre-set `0.0035` kill bar).
+
+**R20b — 350M (`24 × 1024`, runs 233–240):**
+
+| arm (stock NS5, 350M) | lower lr | higher lr | best of two |
+|---|---|---|---|
+| Stock NS5 Muon (`M5`, wd 0.05) | `0.0175`: **3.11592 / 3.11823 (3.11707)** | `0.025`: 3.11715 / 3.11712 (3.11714) | `0.0175` (3.11707) |
+| Stock NS5 control (`D5`, wd 0.025) | `0.04`: **3.10619 / 3.10487 (3.10553)** | `0.056`: 3.10515 / 3.10637 (3.10576) | `0.04` (3.10553) |
+
+- `M12* − M5* = +0.00074` (`+0.00164 / −0.00015`) → **LEVEL** (`3.11782` vs `3.11707`).
+- `D12* − D5* = +0.00107` (`+0.00011 / +0.00202`) → **UNCLEAR** (small ~`0.001` nudge toward stock NS5; `lr 0.04` and `0.056` are within `0.00023`).
+- `G_M5 = M5* − D5* = +0.01155` (`+0.00973 / +0.01336`) → **CONTROL BEATS STOCK MUON** (`2.41×` its 124M value, matching NS12's `+0.01123`).
+- `G_S5 = D5* − S12* = +0.00611` (`+0.00650 / +0.00572`) → **GAIN SURVIVES** (comfortably above `0.0050` and the `0.0035` kill bar).
+
+**Step time (stock NS5 vs NS12):** At 350M (both Dec 18–23 on `-020-2-0`),
+stock NS5 cuts step time by **−1.0% to −1.2%** (`1079.4–1082.4 ms` vs
+`1090.3–1096.0 ms`), slightly widening the wall-clock gap against
+curvature arms. At 124M, within the same Dec 22 batch on `-020-2-0`,
+stock NS5 (`412.4–415.7 ms`, mean `414.4 ms`) is **−0.5%** faster than
+same-batch NS12 control runs 209–211 (`416.2–417.5 ms`, mean `416.7 ms`);
+note `runs/ns5_stats.py` prints `+2.8% / +3.2%` at 124M because it pools
+Dec 22 `-020-2-0` timings (`414 ms`) against Nov 15 `-020-2-0` baselines
+(`396 ms`, a ~5% drift on that node over five weeks).
+
+Reading. Neither our NorMuon scaling gain nor SinkSOAP's full-rank gain
+is an artifact of Track-3's 12-step Newton-Schulz baseline: every main
+conclusion survives against canonical stock 5-step Muon at both 124M and
+350M.
+
 ## 3. Per-step cost (measured, 1x Blackwell unless marked)
 
 | method | s/step | note |
@@ -2102,10 +2221,11 @@ basis early does lasting damage; the gain itself is earned late. A
 stale basis late costs too: refreshed every 50 steps from step 500,
 the run keeps 13% of the gain (Sec. 2.9).
 
-Not run, and what a reviewer will ask for: the same switches under a
-constant lr, as in River-Valley, to separate "the lr is at its peak"
-from "where training is"; a control for the transient a switch causes
-by itself; more than two seeds. Older work on switching optimizers
+Now run (Sec. 2.15, runs 209–220, 3 seeds): the same step-1250
+switches under a constant lr (`cooldown_frac=0.0`), yielding −0.09
+(LOST) for off@1250 and +1.06 (LATE GAIN) for on@1250 (`RENTED AT
+CONSTANT LR`). Still open: an explicit control for any transient the
+switch causes by itself. Older work on switching optimizers
 (SWATS) and on when in training an intervention matters (Golatkar et
 al.) should be cited; both were read as abstracts only.
 
@@ -2670,6 +2790,26 @@ agreement says nothing for the clock (Sec. 2.10).
   R18's 0.0015 threshold) at lower step cost (+5.5% vs +7.7%). Peak memory 68.2–69.2 GB/GPU. [untested] Fresh seeds 2–4
   and weight-decay tuning at 350M; longer horizons at 350M.
 
+- [measured, pre-set rule R19, 3 seeds, 124M constant lr] Switching
+  SinkSOAP off at step 1250 at constant lr (`cooldown_frac=0.0`, runs
+  209–220, Sec. 2.15) loses 100% of its gain (tail 3000–3250 share −0.09,
+  −0.16/−0.12/+0.01, LOST), while switching it on at step 1250 earns 106%
+  (+1.11/+1.06/+1.01, LATE GAIN; sum 0.97; single-step 3250 agrees at
+  −0.25 / +1.22). Joint verdict: RENTED AT CONSTANT LR. Proves non-
+  persistence is not a cooldown artifact; linear cooldown in Sec. 2.6
+  merely freezes relaxation mid-way at ~36%.
+- [measured, pre-set rule R20, 2 seeds, 124M and 350M] Replacing Track-3's
+  12-step `(2, −1.5, 0.5)` baseline with canonical stock 5-step Muon
+  `(3.4445, −4.7750, 2.0315)` (runs 221–240, Sec. 2.16) leaves all
+  headline verdicts intact. 124M (both brackets CLOSED): M5* 3.27897 and
+  D5* 3.27419 are LEVEL with NS12 (−0.00013 / −0.00047), G_M5 = +0.00479
+  (CONTROL BEATS STOCK MUON), G_S5 = +0.00747 (GAIN SURVIVES). 350M: M5*
+  3.11707 LEVEL (+0.00074), D5* 3.10553 UNCLEAR (+0.00107), G_M5 =
+  +0.01155 (CONTROL BEATS STOCK MUON, 2.41×), G_S5 = +0.00611 (GAIN
+  SURVIVES). NS5 saves ~0.5% (within-batch 124M) to 1.0–1.2% (350M) per
+  step; pooling Nov 15 vs Dec 22 on node 020-2-0 reveals ~5% node drift
+  over five weeks.
+
 ## 10. Open questions
 
 - The fixed-norm rescale: forcing the raw NS12 output to sqrt(m)
@@ -2725,9 +2865,10 @@ agreement says nothing for the clock (Sec. 2.10).
   What does the lazy full-rank arm cost in state and communication?
 - Which steps pay: SinkSOAP's first 500 steps leave nothing at the
   end, its last 2000 steps earn 68% of the gain, and from step 500 it
-  keeps all of it (Sec. 2.9). Why is early curvature forgotten:
-  because the lr is at its peak, or because of where training is?
-  A switch under a constant lr would separate the two. A control for
+  keeps all of it (Sec. 2.9). The constant-lr switch test (Sec. 2.15,
+  runs 209–220, 3 seeds) now separates schedule from non-persistence:
+  at constant lr, off@1250 keeps 0% (−0.09, LOST) and on@1250 earns
+  106% (LATE GAIN), proving non-persistence holds without cooldown. A control for
   the transient a switch causes by itself is also missing (Sec. 8.2).
   A candidate answer, found after the fact, was that the gain is
   forgotten on the weight-decay clock, 1/(lr·wd) steps. It fits the
